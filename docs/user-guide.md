@@ -1,14 +1,20 @@
 # Rigel user guide
 
-[Install Rigel](install.md) before starting. Rigel skills are actions you invoke in the coding agent's chat. Terminal commands such as `rigel profiles` and `make run` run from a shell. The examples use `/rgx-…` for skills. If your agent uses skill mentions or a picker, select the same name without the slash. Run a single skill at a time and wait for its result before starting the next.
+Start here once Rigel is installed. [Installation guide](install.md).
+
+- Starting with an idea? [Build your first app](#build-your-first-app).
+- Have a project already? [Bring an existing app](#adopt-an-existing-app).
+- Returning to your work? [Find the next step](#resume-work-and-find-outputs).
+
+Use the **agent chat** for steps such as `/rgx-new`. If your agent uses a skill picker or `$` mentions, select the same skill name there. Use the **terminal** for commands such as `rigel profiles` and `make run`. Start one phase at a time.
 
 ## Build your first app
 
-This walkthrough builds a web reading list. One person can add an article, mark it as read, and see the same list after refreshing the browser. The first version uses local browser storage, so accounts and cross-device sync are outside this scope.
+You will build a small web reading list. You can add an article, mark it as read, and see the same list after refreshing the page. The list stays in one browser.
 
 ### 1. Start a brief
 
-Run `mkdir -p "$HOME/projects"` in your terminal, then open a local coding-agent session in that folder. It is the parent for the new app. Rigel creates the `reading-list` directory during initialization.
+Choose a folder for your projects. To follow the example exactly, paste `mkdir -p "$HOME/projects"` into the terminal, then open that `projects` folder in your coding agent. Rigel will create a `reading-list` folder inside it later.
 
 In the agent chat, run `/rgx-new` and give the goal in your own words. For this walkthrough you can say:
 
@@ -28,9 +34,9 @@ Run `/rgx-ui initial-scope`. Compare the three rendered layouts using the same s
 
 | Run in the agent chat | What you do | What Rigel produces |
 | --- | --- | --- |
-| `/rgx-spec initial-scope` | Read the final scope and the selected visual reference. Check what happens when you add an article, leave fields blank, mark it read, and refresh. Explicitly approve the version you want built. | An approved `spec.md` and the fingerprint of its exact contents and visual references. |
+| `/rgx-spec initial-scope` | Read what the app will do and check the chosen design. Check what happens when you add an article, leave fields blank, mark it read, and refresh. Say “I approve this version” when it matches what you want. | A saved approval for that exact version of the spec and its visuals. |
 | `/rgx-plan initial-scope` | Check the proposed steps and flag an important missed case. If the change affects the agreed behavior, return to `/rgx-spec`. | `design.md` and `tasks.md`, with tasks and checks tied to the requirements. |
-| `/rgx-implement initial-scope` | Have the agent implement the plan, update the app docs, and prepare a local Git commit with the application changes for verification. | Source code and app checks, plus implementation notes. |
+| `/rgx-implement initial-scope` | Ask the agent to build the app and save that version as a local Git commit ready for verification. | Source code, app docs, and implementation notes. |
 
 ### 4. Verify, review, and accept
 
@@ -38,7 +44,7 @@ Run `/rgx-ui initial-scope`. Compare the three rendered layouts using the same s
 | --- | --- | --- |
 | `/rgx-verify initial-scope` | Review the build, test, vulnerability, and license results. Make sure required checks ran and any failed or missing check is visible. | A verification log and structured results tied to the app commit and approved spec in `.rigel/reports/initial-scope/`. |
 | `/rgx-review initial-scope` | Use a separate reviewer context. If your agent cannot start an independent review, open a fresh session or use a human reviewer and provide the approved spec, diff, and verification evidence. | `review.md` with findings and a passing, incomplete, or changes-requested decision. |
-| `/rgx-accept initial-scope` | Try the key user scenarios and confirm that the reviewed result matches what you approved. Explicitly accept the result when satisfied. | `acceptance.md` and accepted behavior in `.rigel/specs/changes/initial-scope.md`. |
+| `/rgx-accept initial-scope` | Add an article in the app, mark it as read, and refresh. Tell the agent whether the result matches the approved spec. Say that you accept it when you are satisfied. | `acceptance.md` and the accepted specification in `.rigel/specs/changes/initial-scope.md`. |
 | `/rgx-handoff initial-scope` | Retrieve the accepted source commit, build instructions, and any documented limits. The receiving team handles deployment or store submission. | `.rigel/changes/initial-scope/handoff.md`. |
 
 If a check or review finds a defect, fix it with `/rgx-implement`, then run verification and review again. If the fix changes the agreed behavior or chosen design, return to `/rgx-spec` for fresh approval and check the plan before implementing it.
@@ -84,4 +90,4 @@ Use `/rgx-status` in the app root or draft parent when you return to a project. 
 | `.rigel/changes/<id>/` | Spec, UI previews, plan, implementation notes, review, acceptance, and handoff |
 | `.rigel/reports/<id>/` | Verification result, Makefile log, and supported dependency scan output |
 
-The [development guide](development.md) documents the Makefile targets, CLI commands, and verification records in more detail.
+For terminal commands and verification records, see the [development guide](development.md). If a workflow still leaves you stuck, share the phase and what you expected to happen. [Ask a question](https://github.com/codegress-com/rigel/issues/new?template=question.yml).

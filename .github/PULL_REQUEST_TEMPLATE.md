@@ -1,3 +1,5 @@
+<!-- Maintainers use this template. For questions, bug reports, and suggestions, open an issue through the repository's Issues tab. -->
+
 ## Change
 
 Describe the user-visible or operational change.

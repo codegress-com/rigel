@@ -1,13 +1,13 @@
-# Contributing to Rigel
+# Get help or share feedback
 
-Feature requests and bug reports are welcome through the repository's issue templates. Feature implementation is maintainer-led during the initial development phase. If you have an implementation proposal, open a short issue first so the maintainers can discuss scope.
+Use GitHub Issues to ask a question, report a bug, or propose a change. Rigel maintainers review the issues and implement accepted changes. Pull requests are reserved for maintainers.
 
-## Maintainer workflow
+First, check whether someone has already raised the same topic. If so, add any new detail to that issue. [Search existing issues](https://github.com/codegress-com/rigel/issues).
 
-1. Start from the latest `main` on a `feature/<short-name>` or `fix/<short-name>` branch.
-2. Keep commits and pull request titles and descriptions in English.
-3. Run `make verify` and document target-specific verification.
-4. Open a pull request into `main`. Review the changes and require the **verify** check to pass before squash-merging.
-5. Update user documentation when commands, outputs, or behavior change.
+| What you need | What to include |
+| --- | --- |
+| [Ask a question](https://github.com/codegress-com/rigel/issues/new?template=question.yml) | What you are trying to do and where you got stuck. |
+| [Report a bug](https://github.com/codegress-com/rigel/issues/new?template=bug.yml) | The steps, what you expected, and what actually happened. |
+| [Suggest an improvement](https://github.com/codegress-com/rigel/issues/new?template=feature.yml) | The problem you want to solve and what a better outcome would look like. |
 
-The intended server policy requires pull requests, passing CI, and resolved review conversations, and blocks direct updates and force pushes to `main`. Repository administrators manage GitHub enforcement.
+Write in English so the maintainers can follow the conversation. A short example is usually enough. If you include logs or screenshots, share only the relevant part and remove secrets or personal data.

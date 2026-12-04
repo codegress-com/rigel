@@ -1,16 +1,16 @@
 # Install Rigel
 
-Rigel runs locally from a Git checkout. You install its command-line runner and copy the skills into your coding agent's skills directory once. The examples below use a macOS or Linux shell and keep the Rigel checkout separate from the applications you build.
+Follow these steps once on your computer. When you are done, `rigel` will work in your terminal and your coding agent will list `rgx-new` as a skill. The examples use Terminal on macOS or a Linux shell.
 
 ## 1. Check prerequisites
 
-Have Git, GNU Make under the `make` command, and Python 3.11 or newer available in your terminal. If Make is missing, install GNU Make with your operating system's package manager. Your coding agent must be able to read local skills and run terminal commands. [Install Python](https://www.python.org/downloads/), [install Git](https://git-scm.com/install/).
+You need Git, Python 3.11 or newer, and GNU Make available as `make`. You also need a local coding agent that can load skills and run terminal commands. [Install Python](https://www.python.org/downloads/) or [install Git](https://git-scm.com/install/).
 
-New projects from the built-in catalog also require Node.js and pnpm. The generated Makefile uses OSV-Scanner for vulnerability and license checks. Prepare these tools before working through the first web app. Mobile builds and desktop builds have additional requirements in their respective stack guides. [Install Node.js](https://nodejs.org/en/download), [install pnpm](https://pnpm.io/installation), [install OSV-Scanner](https://google.github.io/osv-scanner/installation/).
+Install Node.js, pnpm, and OSV-Scanner before following the first app walkthrough. The first two let Rigel build your app. OSV-Scanner checks its dependencies. The stack guides cover extra tools for mobile and desktop builds. [Install Node.js](https://nodejs.org/en/download), [install pnpm](https://pnpm.io/installation), [install OSV-Scanner](https://google.github.io/osv-scanner/installation/).
 
 ## 2. Install the terminal command
 
-Run these in your terminal. Use a GitHub account with repository access if Git prompts you to sign in.
+Copy this block into your terminal. It downloads Rigel into a folder called `rigel` in your home directory and adds the `rigel` command to this terminal session. Use a GitHub account with repository access if Git prompts you to sign in.
 
 ```sh
 git clone https://github.com/codegress-com/rigel.git "$HOME/rigel"
@@ -23,11 +23,11 @@ rigel profiles
 
 You should see command help, a tool availability report, and profiles for `web/nextjs`, `mobile/expo`, and `desktop/tauri`. `rigel doctor` reports common tools. The generated app's `make doctor` knows which tools that app needs.
 
-The `export` applies to the current shell. Add the same line to `~/.zshrc` for zsh or `~/.bashrc` for interactive Bash if you want it in new shells. Keep the checkout in place because the runner reads its templates, policies, and stack profiles there.
+To use `rigel` whenever you open a terminal, add the `export PATH` line to `~/.zshrc` for zsh or `~/.bashrc` for interactive Bash. Keep the Rigel folder in place so the command can find its templates and stack guides.
 
 ## 3. Install and confirm the skills
 
-Choose the command for your local agent's personal skills directory. Run it in the same terminal.
+Run the matching installation command in the same terminal. This step adds the instructions for starting, planning, and checking an app to your coding agent.
 
 | If your agent loads skills from | Run in the terminal | Start in the agent chat |
 | --- | --- | --- |
@@ -48,7 +48,10 @@ Continue with the [first app walkthrough](user-guide.md#build-your-first-app), o
 | Rigel cannot find a supported Python | Install Python 3.11 or newer. If it is installed outside PATH, set `RIGEL_PYTHON` to its absolute executable path. For a generated app's Makefile, pass `PYTHON=/path/to/python` to Make. |
 | Clone reports a missing repository or access denied | Confirm the remote URL and that your terminal's Git credentials can read the repository. |
 | The agent cannot find an `rgx-*` skill | Confirm the installer copied the skill into the directory that your local agent reads, and start a fresh session. Use the agent's picker or mention syntax. |
+| `make` is missing | Install GNU Make with your operating system's package manager and make sure it runs as `make`. |
 | `make doctor` reports a missing app tool | Install the named prerequisite in the environment where the app's Makefile runs, then rerun `make doctor` from the app root. |
+
+If you are still stuck, tell us which step you reached and what the terminal or agent showed. [Ask a question](https://github.com/codegress-com/rigel/issues/new?template=question.yml).
 
 ## Update Rigel
 

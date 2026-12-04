@@ -42,3 +42,12 @@ The generated Makefile uses `.rigel/tools/project.py`. Scan outputs produced by 
 ## Extending the catalog
 
 Place each new profile in `stacks/<platform>/<stack>/`. Provide `manifest.json`, `AGENTS.md`, and `guide.md`. Declare command argument arrays, tool prerequisites, and dependency inventory paths in the manifest. Pin the upstream generator and keep adaptation files small. For a replacement, record the expected upstream digest so a source drift stops scaffolding. Describe target-specific setup, architecture boundaries, UI, and what the Make targets can actually verify. Validate manifest changes with `rigel validate-catalog`.
+
+## Maintainer workflow
+
+1. Start from the latest `main` on a `feature/<short-name>` or `fix/<short-name>` branch.
+2. Keep commits and pull request titles and descriptions in English.
+3. Run `make verify` and record target-specific coverage. Update user documentation when commands, outputs, or behavior change.
+4. Open a pull request into `main`. Review the changes, resolve review conversations, and require **verify** to pass before squash-merging.
+
+Repository administrators manage GitHub enforcement for required reviews and CI checks, direct updates, and force pushes to `main`. The user-facing path for feedback and change requests is GitHub Issues.
