@@ -1,3 +1,5 @@
+<img src="assets/rigel-symbol.png" alt="" width="56" height="56" align="right">
+
 # Rigel
 
 Rigel guides your coding agent from an app idea to reviewed source. You approve the scope before implementation and accept the result after verification and independent review.
@@ -10,6 +12,6 @@ Rigel guides your coding agent from an app idea to reviewed source. You approve 
 
 ## Pick a starting stack
 
-[Web · Next.js](stacks/web/nextjs/guide.md) · [Mobile · Expo](stacks/mobile/expo/guide.md) · [Desktop · Tauri](stacks/desktop/tauri/guide.md)
+[Next.js (web)](stacks/web/nextjs/guide.md) · [Expo (mobile)](stacks/mobile/expo/guide.md) · [Tauri (desktop)](stacks/desktop/tauri/guide.md)
 
 [Workflow](docs/workflow.md) · [Troubleshooting](docs/troubleshooting.md) · [Development](docs/development.md) · [Feedback](CONTRIBUTING.md) · [MIT License](LICENSE)
