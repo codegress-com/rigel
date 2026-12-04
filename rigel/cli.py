@@ -78,7 +78,10 @@ def install_skills(destination: Path) -> int:
 
 
 def check_docs(root: Path) -> int:
-    required = ("README.md", "CONTRIBUTING.md", "LICENSE", "docs/user-guide.md", "docs/development.md")
+    required = (
+        "README.md", "CONTRIBUTING.md", "LICENSE",
+        "docs/install.md", "docs/user-guide.md", "docs/development.md",
+    )
     missing = [file for file in required if not (root / file).is_file()]
     if missing:
         raise ValueError(f"Missing documentation: {', '.join(missing)}")

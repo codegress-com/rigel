@@ -8,25 +8,25 @@ Rigel guides application changes from a conversation to an approved specificatio
 
 ## Quick start
 
-Requirements: Python 3.11 or newer, Git, and GNU Make. Stack profiles require additional tools such as Node.js, pnpm, OSV-Scanner, and native build tools.
+In a terminal with Git, Python 3.11 or newer, and GNU Make:
 
 ```sh
-make doctor
-make verify
-./bin/rigel profiles
-./bin/rigel install-skills /path/to/your/agent/skills
+git clone https://github.com/codegress-com/rigel.git "$HOME/rigel"
+export PATH="$HOME/rigel/bin:$PATH"
+rigel doctor
+rigel profiles
 ```
 
-Add the repository's `bin/` directory to the PATH used by your agent. Invoke the `rgx-new` skill for a new application or `rgx-onboard` for an existing repository, using your agent's skill invocation syntax.
+Copy the skills to the directory your local coding agent uses. Choose one:
 
-You can also scaffold directly:
+- `rigel install-skills "$HOME/.agents/skills"` for an agent that uses the shared skills directory.
+- `rigel install-skills "$HOME/.claude/skills"` for an agent that uses that directory.
 
-```sh
-./bin/rigel init web/nextjs ../example-app
-cd ../example-app
-make install
-make run
-```
+Open your agent in the parent folder where the new app should be created. Invoke `rgx-new` using the agent's skills picker, `$rgx-new` mention, or `/rgx-new` command, according to its interface. For an existing Git repository, open the repository and invoke `rgx-onboard`.
+
+- [Installation and setup help](docs/install.md)
+- [Build your first app from idea to handoff](docs/user-guide.md#build-your-first-app)
+- [Adopt an existing app](docs/user-guide.md#adopt-an-existing-app)
 
 ## Current scope
 
