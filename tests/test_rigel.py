@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -9,7 +10,7 @@ from unittest.mock import patch
 
 from rigel.catalog import catalog
 from rigel.cli import add_change, approval, fingerprint, one_change
-from rigel.project import adopt, create
+from rigel.project import adopt, apply_scaffold_files, create
 from rigel.project_runner import read_config, report_sources, scan
 
 
@@ -56,6 +57,24 @@ class ProjectTests(unittest.TestCase):
         self.assertIn("verify: doctor build lint test docs cve licenses", (destination / "Makefile").read_text())
         self.assertEqual((destination / "README.md").read_text(), "Upstream README\n")
         self.assertTrue((destination / "docs/development.md").is_file())
+
+    def test_scaffold_adaptation_requires_the_expected_upstream_file(self):
+        project = self.root / "project"
+        profile = self.root / "profile"
+        project.mkdir()
+        profile.mkdir()
+        target = project / "hook.ts"
+        target.write_text("upstream")
+        (profile / "hook.ts").write_text("adapted")
+        config = {"scaffold_files": [{
+            "source": "hook.ts",
+            "target": "hook.ts",
+            "previous_sha256": hashlib.sha256(b"upstream").hexdigest(),
+        }]}
+        apply_scaffold_files(project, profile, config)
+        self.assertEqual(target.read_text(), "adapted")
+        with self.assertRaisesRegex(ValueError, "generator changed"):
+            apply_scaffold_files(project, profile, config)
 
     def test_specification_change_invalidates_approval(self):
         (self.root / "seed.txt").touch()

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -99,6 +100,36 @@ def configure(root: Path, config: dict, guidance: str, adopted: bool) -> None:
         ))
 
 
+def apply_scaffold_files(root: Path, profile_root: Path, profile: dict) -> None:
+    for mapping in profile.get("scaffold_files", []):
+        template = (profile_root / mapping["source"]).resolve()
+        target = root / mapping["target"]
+        if not template.is_relative_to(profile_root) or not target.resolve().is_relative_to(root):
+            raise ValueError("A scaffold file path is outside its owning directory.")
+        expected = mapping.get("previous_sha256")
+        if expected is not None:
+            current = hashlib.sha256(target.read_bytes()).hexdigest()
+            if current != expected:
+                raise ValueError(f"The generator changed {mapping['target']}; review the profile adaptation.")
+            target.write_bytes(template.read_bytes())
+        else:
+            if target.exists() or target.is_symlink():
+                raise ValueError(f"The generator already provides {mapping['target']}.")
+            write_new(target, template.read_text(encoding="utf-8"))
+    packages = profile.get("dev_dependencies", {})
+    if packages:
+        package_file = root / "package.json"
+        if not package_file.resolve().is_relative_to(root):
+            raise ValueError("The package configuration must remain inside the project.")
+        package = json.loads(package_file.read_text(encoding="utf-8"))
+        dependencies = package.setdefault("devDependencies", {})
+        for name, version in packages.items():
+            current = dependencies.setdefault(name, version)
+            if current != version:
+                raise ValueError(f"The generator declared a different version of {name}.")
+        package_file.write_text(json.dumps(package, indent=2) + "\n", encoding="utf-8")
+
+
 def create(dest: Path, profile: dict) -> None:
     dest = dest.resolve()
     if not NAME.fullmatch(dest.name):
@@ -125,7 +156,9 @@ def create(dest: Path, profile: dict) -> None:
             "commands": profile["commands"],
             "allowed_licenses": LICENSES,
         }
-        guidance = (ROOT / "stacks" / profile["id"] / "AGENTS.md").read_text(encoding="utf-8")
+        profile_root = ROOT / "stacks" / profile["id"]
+        apply_scaffold_files(generated, profile_root, profile)
+        guidance = (profile_root / "AGENTS.md").read_text(encoding="utf-8")
         configure(generated, config, guidance, adopted=False)
         dest.mkdir()
         try:
