@@ -1,0 +1,130 @@
+"""Bind a Makefile verification run to committed code and approved inputs."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+
+from .change import approved_fingerprint, one_change
+
+COMMAND = ("make", "verify")
+# Workflow records and generated reports can be written without changing the app.
+SOURCE_SCOPE = (
+    ".",
+    ":(top,exclude,glob).rigel/specs/**",
+    ":(top,exclude,glob).rigel/changes/**",
+    ":(top,exclude,glob).rigel/reports/**",
+)
+
+
+def git(root: Path, *args: str) -> str:
+    result = subprocess.run(
+        ("git", *args), cwd=root, capture_output=True, check=False, text=True,
+    )
+    if result.returncode:
+        raise ValueError(f"Git could not establish the verification revision: {result.stderr.strip()}")
+    return result.stdout.strip()
+
+
+def revision(root: Path) -> str:
+    if Path(git(root, "rev-parse", "--show-toplevel")).resolve() != root:
+        raise ValueError("Verification must run at the root of the application's Git repository.")
+    commit = git(root, "rev-parse", "--verify", "HEAD")
+    if git(root, "status", "--porcelain=v1", "--untracked-files=all", "--ignore-submodules=none", "--", *SOURCE_SCOPE):
+        raise ValueError("Commit or set aside application changes before verifying a revision.")
+    return commit
+
+
+def report_paths(root: Path, identifier: str) -> tuple[Path, Path, Path]:
+    reports = root / ".rigel" / "reports"
+    evidence = reports / identifier
+    if evidence.resolve() != evidence:
+        raise ValueError("Verification reports must use their own project directory.")
+    return evidence / "verification.json", evidence / "verify.log", reports / ".verify.lock"
+
+
+def digest_file(path: Path) -> str:
+    if path.is_symlink():
+        raise ValueError("Verification artifacts must be regular files.")
+    with path.open("rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
+
+
+def write_report(destination: Path, data: dict) -> None:
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=destination.parent, delete=False) as file:
+        temporary = Path(file.name)
+        try:
+            file.write(json.dumps(data, indent=2) + "\n")
+            file.close()
+            temporary.replace(destination)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def run_verification(root: Path, identifier: str) -> int:
+    root = root.resolve()
+    change = one_change(root, identifier)
+    commit = revision(root)
+    specification = approved_fingerprint(change)
+    report, log, lock = report_paths(root, identifier)
+    report.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        lock.mkdir()
+    except FileExistsError as error:
+        raise ValueError("A verification lock is present. Wait for the active run before retrying.") from error
+    try:
+        report.unlink(missing_ok=True)
+        log.unlink(missing_ok=True)
+        with log.open("xb") as output:
+            result = subprocess.run(COMMAND, cwd=root, stdout=output, stderr=subprocess.STDOUT, check=False)
+        try:
+            unchanged = revision(root) == commit and approved_fingerprint(change) == specification
+        except ValueError:
+            unchanged = False
+        exit_code = result.returncode
+        passed = exit_code == 0 and unchanged
+        write_report(report, {
+            "schema": 1,
+            "change": identifier,
+            "commit": commit,
+            "approved_spec_sha256": specification,
+            "command": list(COMMAND),
+            "exit_code": exit_code,
+            "passed": passed,
+            "source_unchanged": unchanged,
+            "log_sha256": digest_file(log),
+            "recorded_at": datetime.now(timezone.utc).isoformat(),
+        })
+        print(f"Verification {'passed' if passed else 'failed'}: {report.relative_to(root)}")
+        print(f"Makefile output: {log.relative_to(root)}")
+        return 0 if passed else 1
+    finally:
+        lock.rmdir()
+
+
+def check_verification(root: Path, identifier: str) -> int:
+    root = root.resolve()
+    change = one_change(root, identifier)
+    report, log, lock = report_paths(root, identifier)
+    if lock.exists():
+        raise ValueError("A verification run is still in progress. Check again after it completes.")
+    if report.is_symlink() or not report.is_file():
+        raise ValueError("No current verification record. Run verification first.")
+    recorded = report.read_bytes()
+    data = json.loads(recorded)
+    if not isinstance(data, dict) or data.get("schema") != 1 or data.get("change") != identifier or data.get("command") != list(COMMAND):
+        raise ValueError("The verification record is invalid. Run verification again.")
+    if data.get("passed") is not True or data.get("exit_code") != 0 or data.get("source_unchanged") is not True:
+        raise ValueError("The last verification did not pass. Review the Makefile output.")
+    if data.get("commit") != revision(root) or data.get("approved_spec_sha256") != approved_fingerprint(change):
+        raise ValueError("Verification is stale for this revision or specification. Run verification again.")
+    if not log.is_file() or data.get("log_sha256") != digest_file(log):
+        raise ValueError("The recorded Makefile output is missing or changed. Run verification again.")
+    if lock.exists() or report.read_bytes() != recorded:
+        raise ValueError("The verification run changed. Check again after it completes.")
+    print(f"Current verification: {data['commit']} ({report.relative_to(root)})")
+    return 0

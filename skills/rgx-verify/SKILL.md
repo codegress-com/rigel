@@ -5,6 +5,6 @@ description: Run repeatable build, test, documentation, and dependency checks.
 
 # Rigel verify
 
-Check the approved specification. Run the application Makefile targets, normally `make verify`. Record the exact source revision, individual results, limitations, and the report paths in verification.md. Capture actual rendered UI where applicable and verify the relevant target build. Treat failed or unavailable required evidence as incomplete. Suggest independent review after verification succeeds.
+Run `rigel verify <id>` from the application's Git root. It runs `make verify` for the committed application sources and approved specification, then prints the evidence and log paths. Confirm that required checks, coverage gaps, and UI renders are recorded in verification.md. Run `rigel verify <id> --check` before suggesting independent review. Failed or unavailable evidence leaves this phase incomplete.
 
 Complete this phase and return control to the user. Report what changed, where it is saved, and the next available manual action.

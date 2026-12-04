@@ -30,7 +30,7 @@ make run
 
 ## Current scope
 
-This initial implementation includes skill instructions, stack manifests, project scaffolding, adoption support, a portable Makefile, and approval fingerprints. Skills guide artifact-based plan, review, and acceptance steps. Those steps depend on the appropriate agent capabilities and user decisions. See the development guide for verification coverage.
+This initial implementation includes skill instructions, stack manifests, project scaffolding, adoption support, a portable Makefile, approval fingerprints, and verification records tied to committed source. Skills guide artifact-based plan, review, and acceptance steps. Those steps depend on the appropriate agent capabilities and user decisions. See the development guide for verification coverage.
 
 - [User guide](docs/user-guide.md)
 - [Development guide](docs/development.md)
