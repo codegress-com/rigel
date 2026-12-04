@@ -1,16 +1,22 @@
-name: Bug report
-description: Report a phase, command, or project profile that behaves incorrectly.
+name: Report a bug
+description: Tell us when Rigel behaves differently from what you expected.
 title: "[Bug] "
 body:
   - type: textarea
     id: behavior
     attributes:
       label: What happened?
-      description: Include the command, expected result, and shortest reproduction.
+      description: Share the shortest steps to reproduce it. Include the command or phase name and the error if you can.
+    validations:
+      required: true
+  - type: input
+    id: expected
+    attributes:
+      label: What did you expect?
     validations:
       required: true
   - type: input
     id: environment
     attributes:
-      label: Environment
-      description: Rigel revision, agent, operating system, and stack if relevant.
+      label: Where did it happen?
+      description: Include your operating system, coding agent, stack, or Rigel version if it helps.

@@ -4,37 +4,21 @@
 
 <h1 align="center">rigel</h1>
 
-Rigel guides application changes from a conversation to an approved specification, verified code, and a handoff for manual deployment. You start each phase in your coding agent. A shared Makefile makes the project operable from a terminal or CI.
+Rigel guides you through building a web, mobile, or desktop app in your coding agent. You decide what to build and when to continue. At the end you have source code that has been reviewed and verified, with instructions for running it.
 
-## Quick start
+## Get started
 
-Requirements: Python 3.11 or newer, Git, and GNU Make. Stack profiles require additional tools such as Node.js, pnpm, OSV-Scanner, and native build tools.
+1. **Set up Rigel once.** Follow the installation guide to add the terminal command and connect the skills to your agent. [Install Rigel](docs/install.md).
+2. **Choose where to start.** For a new app, start with `rgx-new` and describe your idea. For an existing app, open its repository and start with `rgx-onboard`. [Build your first app](docs/user-guide.md#build-your-first-app) or [bring an existing app](docs/user-guide.md#adopt-an-existing-app).
+3. **Pick up where you left off.** Start `rgx-status` to see what is ready and what needs your input next. [Resume work and find outputs](docs/user-guide.md#resume-work-and-find-outputs).
 
-```sh
-make doctor
-make verify
-./bin/rigel profiles
-./bin/rigel install-skills /path/to/your/agent/skills
-```
+## Help and feedback
 
-Add the repository's `bin/` directory to the PATH used by your agent. Invoke the `rgx-new` skill for a new application or `rgx-onboard` for an existing repository, using your agent's skill invocation syntax.
+Tell us what you are trying to do. You can ask a question, report a bug, or suggest an improvement. [Choose an issue form](https://github.com/codegress-com/rigel/issues/new/choose) or [see what to include](CONTRIBUTING.md).
 
-You can also scaffold directly:
+## Project information
 
-```sh
-./bin/rigel init web/nextjs ../example-app
-cd ../example-app
-make install
-make run
-```
-
-## Current scope
-
-Rigel includes guided skills, pinned web, mobile, and desktop generator profiles, and an adoption workflow for existing codebases. Scripts scaffold projects and workflow documents, run Makefile checks, and verify that approvals, plans, reviews, and handoffs refer to the current inputs. The engineering and stack guides cover domain boundaries, UI composition, dependencies, and target-specific verification. Use the user guide for manual phases and the development guide for command and evidence contracts.
-
-- [User guide](docs/user-guide.md)
 - [Development guide](docs/development.md)
 - [Project workflow specification](.rigel/specs/workflow.md)
-- [Issue and contribution guidance](CONTRIBUTING.md)
 - [Brand mark](assets/rigel-symbol.png)
 - [MIT License](LICENSE)
