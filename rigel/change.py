@@ -15,7 +15,7 @@ def one_change(root: Path, identifier: str) -> Path:
 
 def add_change(root: Path, identifier: str) -> int:
     path = one_change(root, identifier)
-    if not (root / ".rigel").is_dir():
+    if not state_path(root, "project.json").is_file():
         raise ValueError("Initialize or adopt the project before opening a change.")
     path.mkdir(exist_ok=False, parents=True)
     copy_template("change", path / "spec.md")
@@ -45,6 +45,8 @@ def fingerprint(path: Path) -> str:
 
 def approval(root: Path, identifier: str, approved_digest: str | None, check: bool) -> int:
     path = one_change(root, identifier)
+    if not state_path(root, "project.json").is_file():
+        raise ValueError("Initialize or adopt the project before final approval.")
     if check:
         print(f"Approved inputs: {approved_fingerprint(path)}")
         return 0

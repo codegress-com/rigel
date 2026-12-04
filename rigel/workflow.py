@@ -149,8 +149,18 @@ def next_action(root: Path, identifier: str) -> str:
             else:
                 check_record(root, identifier, stage, phase_inputs(root, identifier, stage))
         except (OSError, ValueError, KeyError) as error:
-            if stage == "approval" and visual_state(change).get("mode") == "pending":
-                return "/rgx-ui for visual work, or /rgx-spec to record the visual impact"
+            if stage == "approval":
+                try:
+                    spec = completed_text(change / "spec.md")
+                    visual = visual_state(change)
+                except (OSError, ValueError):
+                    return f"{action} ({error})"
+                if visual.get("mode") == "pending":
+                    if "Visual impact: none" in spec.splitlines():
+                        return f"/rgx-spec {identifier} (record the nonvisual decision)"
+                    if visual.get("kind") == "first" or "Visual impact: required" in spec.splitlines():
+                        return f"/rgx-ui {identifier} (choose a visual direction)"
+                    return f"/rgx-spec {identifier} (record the visual impact)"
             if stage == "review":
                 note = change / "review.md"
                 if note.is_file() and not note.is_symlink():

@@ -14,6 +14,7 @@ from rigel.readiness import readiness
 from rigel.progress import progress
 from rigel.visual import visual
 from rigel.project import adopt, apply_scaffold_files, create
+from rigel.workflow import next_action
 from rigel.project_runner import read_config, report_sources, scan
 
 
@@ -133,8 +134,27 @@ class ProjectTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "require user approval"):
             approval(self.root, "add-export", None, True)
 
+    def test_draft_parent_cannot_open_an_approvable_change(self):
+        (self.root / ".rigel").mkdir()
+        with self.assertRaisesRegex(ValueError, "Initialize or adopt"):
+            add_change(self.root, "add-export")
+        with self.assertRaisesRegex(ValueError, "before final approval"):
+            approval(self.root, "add-export", None, False)
+
+    def test_pending_visual_routes_only_after_the_scope_is_written(self):
+        (self.root / ".rigel").mkdir()
+        (self.root / ".rigel/project.json").write_text("{}")
+        add_change(self.root, "add-export")
+        self.assertTrue(next_action(self.root, "add-export").startswith("/rgx-spec"))
+        change = one_change(self.root, "add-export")
+        (change / "spec.md").write_text("# Add export\n\nVisual impact: required\n")
+        self.assertTrue(next_action(self.root, "add-export").startswith("/rgx-ui add-export"))
+        (change / "spec.md").write_text("# Add export\n\nVisual impact: none\n")
+        self.assertTrue(next_action(self.root, "add-export").startswith("/rgx-spec add-export"))
+
     def test_progress_leaves_planned_tasks_unchanged(self):
         (self.root / ".rigel").mkdir()
+        (self.root / ".rigel/project.json").write_text("{}")
         add_change(self.root, "add-export")
         tasks = one_change(self.root, "add-export") / "tasks.md"
         planned = "- [ ] T1 Add export\n- [ ] T2 Test export\n"

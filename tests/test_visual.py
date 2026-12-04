@@ -17,6 +17,7 @@ class VisualPreviewTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="rigel browser ") as sandbox:
             root = Path(sandbox).resolve()
             (root / ".rigel").mkdir()
+            (root / ".rigel/project.json").write_text("{}")
             change_id = "reading-list"
             add_change(root, change_id)
             prepare(root, "ui", change_id)

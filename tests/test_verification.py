@@ -21,6 +21,8 @@ class VerificationTests(unittest.TestCase):
         self.root = Path(temporary.name).resolve()
         self.git("init", "--quiet")
         (self.root / ".rigel").mkdir()
+        (self.root / ".rigel/project.json").write_text("{}")
+        self.git("add", ".rigel/project.json")
         (self.root / "source.txt").write_text("first revision\n")
         (self.root / "Makefile").write_text(
             'verify:\n\t@echo "verification ran"\n\t@test "$$RIGEL_FAIL_FIXTURE" != 1\n'
