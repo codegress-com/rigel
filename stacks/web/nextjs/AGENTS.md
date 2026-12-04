@@ -1,0 +1,1 @@
+Use the App Router. Keep server-only modules, secrets, and database access on the server. Validate input and permissions at server boundaries. Compose shared components and semantic theme values. Use Playwright for the primary browser journeys where applicable.
