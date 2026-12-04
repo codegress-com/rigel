@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -58,9 +59,10 @@ def report_sources(root: Path, config: dict) -> set[Path]:
 
 
 def scan(root: Path, config: dict, mode: str) -> int:
-    artifacts = root / ".rigel" / "reports"
-    if not artifacts.resolve().is_relative_to(root):
-        raise ValueError("The report directory must remain inside the project.")
+    reports = root / ".rigel" / "reports"
+    artifacts = Path(os.environ.get("RIGEL_SCAN_REPORT_DIR", reports))
+    if reports.resolve() != reports or not artifacts.resolve().is_relative_to(reports):
+        raise ValueError("The scan output must remain inside .rigel/reports.")
     artifacts.mkdir(exist_ok=True)
     report = artifacts / f"{mode}.json"
     if report.is_symlink():

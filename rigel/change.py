@@ -3,17 +3,13 @@
 import hashlib
 from pathlib import Path
 
-from .project import NAME, write_new
+from .artifacts import NAME, copy_template, state_path
 
 
 def one_change(root: Path, identifier: str) -> Path:
     if not NAME.fullmatch(identifier):
         raise ValueError("Use a lowercase change slug, for example add-export.")
-    root = root.resolve()
-    path = (root / ".rigel" / "changes" / identifier).resolve()
-    if not path.is_relative_to(root) or path.parent != root / ".rigel" / "changes":
-        raise ValueError("The change directory must remain inside this project.")
-    return path
+    return state_path(root, "changes", identifier)
 
 
 def add_change(root: Path, identifier: str) -> int:
@@ -21,7 +17,7 @@ def add_change(root: Path, identifier: str) -> int:
     if not (root / ".rigel").is_dir():
         raise ValueError("Initialize or adopt the project before opening a change.")
     path.mkdir(exist_ok=False, parents=True)
-    write_new(path / "spec.md", "# Proposed change\n\n## Requirements\n\n## Acceptance scenarios\n")
+    copy_template("change", path / "spec.md")
     print(path)
     return 0
 

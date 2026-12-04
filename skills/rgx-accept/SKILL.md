@@ -1,10 +1,12 @@
 ---
 name: rgx-accept
-description: Guide user acceptance of the verified change.
+description: Obtain explicit user acceptance of reviewed behavior and publish the accepted specification.
 ---
 
-# Rigel accept
+# Accept the reviewed change
 
-Run `rigel verify <id> --check` and match the review evidence to the verified revision. Walk the user through the accepted scenarios and record explicit acceptance in acceptance.md. When required evidence passes and the user accepts, update the baseline in .rigel/specs and close the change. Suggest handoff.
+Use when explicitly invoked. Run `rigel checkpoint <id> review --check` and `rigel prepare accept <id>`. Walk the user through the accepted scenarios, show relevant visuals or reproducible steps, and disclose verified target coverage and limitations. Ask whether the observed outcome matches the approved spec.
 
-Complete this phase and return control to the user. Report what changed, where it is saved, and the next available manual action.
+Record acceptance only when the user explicitly accepts the presented revision. If they decline, record the stated reason and route to the relevant phase. Otherwise fill `acceptance.md` with the decision, revision, and evidence, and set `Decision: accepted`. In `baseline.md`, record enduring behavior and link the requirements this change supersedes. Run `rigel checkpoint <id> accept --record` to publish the accepted baseline in `.rigel/specs/changes/`.
+
+Show the acceptance and baseline locations. Suggest `/rgx-handoff <id>` and end this phase.

@@ -1,12 +1,14 @@
 ---
 name: rgx-plan
-description: Turn an approved change into an implementation plan.
+description: Translate an approved Rigel specification into a small implementation design and verifiable tasks.
 ---
 
-# Rigel plan
+# Plan the change
 
-Check the approved inputs with `rigel approval <id> --check`. Read applicable instructions and map each accepted requirement to a task and a test. Record affected modules, risks, and design decisions in design.md and executable work in tasks.md. Offer the implementation skill as the next manual action.
+Use when explicitly invoked. Run `rigel approval <id> --check`, then `rigel prepare plan <id>`. Read the approved spec and visual materials, applicable `AGENTS.md`, `.rigel/engineering.md`, and relevant stack guidance. Inspect only the code touched by the requirements and the boundaries it crosses.
 
-Use the engineering standards to map domain ownership, domain rules, use cases, and infrastructure boundaries. Plan any UI using shared shadcn atoms on compatible stacks. Prefer simple boundaries for straightforward work.
+Describe the affected modules and ownership, implementation choices, permissions or data flows, compatibility and migration concerns, and verification prerequisites in `design.md`. Keep lightweight features compact. For complex business behavior, locate invariants and adapters explicitly. For visual work, map layouts and states to existing components and identify the few new primitives or compositions needed.
 
-Complete this phase and return control to the user. Report what changed, where it is saved, and the next available manual action.
+In `tasks.md`, give each task a stable ID and link every requirement and scenario to a task and evidence. Order work by prerequisites. Include docs and actual target checks. Call out a consequential trade-off and ask for a decision if needed. Route scope changes to `/rgx-spec`.
+
+Run `rigel checkpoint <id> plan --record` when the plan is complete. Keep progress in implementation notes. Summarize the approach and next manual action `/rgx-implement <id>`. End this phase.

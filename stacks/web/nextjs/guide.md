@@ -1,5 +1,19 @@
-# Next.js
+# Next.js profile
 
-Rigel uses the upstream generator, App Router, and Tailwind CSS. Use shared shadcn-compatible components, brand tokens, and responsive browser evidence as the application evolves. Add PostgreSQL, Prisma, and migration checks when the specification calls for persistent server data. Add a real test script for the accepted scenarios before verification.
+Use this profile for an application with a browser interface and optional server-side capabilities. The manifest uses pinned create-next-app, the App Router, TypeScript, Tailwind, ESLint, and pnpm.
 
-Run `make ui-init` once to initialize shadcn/ui using the pinned CLI. Treat imported shadcn components as shared atoms and compose application-specific UI above them. Review the dependency changes with the project checks.
+## Project setup
+
+1. Run `make doctor` and `make install`; review and commit the first lockfile.
+2. Run `make run` to confirm the dev entry point. For shared UI, run `make ui-init` once if shadcn has not already been set up. Inspect the generated alias, theme, components, and lockfile. Prefer semantic application tokens.
+3. Add a real package `test` script as the first verified behavior is implemented. Use an existing suitable test runner or choose one for the project. Use Playwright for important browser journeys, with stable fixture data and assertions based on visible behavior.
+
+## Structure and decisions
+
+- Use `src/app/` for layouts, route handlers, and pages. Place runtime-neutral rules under a feature, for example `src/features/<feature>/domain/` when complexity merits it. Use cases coordinate data adapters in server-only modules. Keep auth and input validation close to server entry points.
+- Use `src/components/ui/` for shadcn atoms, shared layouts where they are reusable, and feature-specific screens and compositions in the feature. Align loading and error boundaries with a meaningful task and account for narrow screens and long content.
+- Add PostgreSQL and Prisma when the application needs durable server data. Pin the chosen tools, keep DB credentials server-only, commit migrations, test against controlled data, and document initial setup and migration. Decide how to handle retries and concurrent writes when commands mutate shared records.
+
+## Evidence
+
+`make build` covers the production build and `make lint` covers configured rules. `make test` covers the test script in the consuming app. Inspect affected scenarios in a browser including focus, narrow width, error and empty states, and role or access transitions as applicable. Capture which browsers and environments ran. Dependency coverage starts with `pnpm-lock.yaml`; separately account for deployed runtimes or services introduced by the project.

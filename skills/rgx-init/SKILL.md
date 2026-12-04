@@ -1,10 +1,14 @@
 ---
 name: rgx-init
-description: Initialize a new application with an approved catalog profile.
+description: Confirm a first stack and brand direction, then scaffold a new application from the Rigel catalog.
 ---
 
-# Rigel init
+# Initialize the application
 
-Follow the confirmed project scope and ask whether brand assets, fonts, colors, or references exist. Offer an appropriate baseline when design decisions are delegated. Use `rigel profiles` and `rigel init <profile> <destination>`. Initialize a local Git repository at the application root when none exists. Record the initial draft and brand notes in .rigel and use the project's Makefile for development. Suggest the UI or specification skill according to the project.
+Use when explicitly invoked after the first draft. Read the brief and proposal beside it. Run `rigel profiles` and use `rigel guide <profile>` when deciding between supported profiles. Explain the effect of platform choices on the user's goal and on the devices needed to check the application. Confirm the profile and destination.
 
-Complete this phase and return control to the user. Report what changed, where it is saved, and the next available manual action.
+Ask whether the user has logos, fonts, colors, screenshots, references, or accessibility preferences. Ask what to take from each reference. Record rights and sources for supplied assets. With delegated brand decisions, agree a starting direction appropriate to the product. Complete the draft's `brand.md`; keep paths to source assets meaningful after moving the notes.
+
+Run `rigel init <profile> <destination> --draft <slug>`. The destination parent is the draft parent and the destination must be new. Use the resulting `.rigel/stack-guide.md`, `.rigel/engineering.md`, `AGENTS.md`, and Makefile. Keep application-owned brand files in the normal assets location. Create a Git repository at the app root if needed. Use `make doctor` and report missing prerequisites. Run documented setup commands only when needed and authorized.
+
+The imported proposal is `initial-scope`. Report the generated paths and suggest `/rgx-ui initial-scope` for visual work or `/rgx-spec initial-scope` for final approval. End this phase.

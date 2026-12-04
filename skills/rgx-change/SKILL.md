@@ -1,10 +1,12 @@
 ---
 name: rgx-change
-description: Open a proposed change in an existing Rigel project.
+description: Open a scoped change in an initialized Rigel project for a feature, correction, or improvement.
 ---
 
-# Rigel change
+# Open a change
 
-Choose a unique change slug and run `rigel change <id>`. Read the accepted specification and repo guidance for the affected behavior. Record the intent and propose the specification skill. Treat the affected behavior as a working draft until it is approved.
+Use when explicitly invoked. Locate the application's root and run `rigel status`. Read applicable `AGENTS.md` and the affected baseline in `.rigel/specs/`. If an existing draft covers the same intent, resume it. For an adopted project, check its initial baseline with `rigel baseline --check` before proposing behavior changes.
 
-Complete this phase and return control to the user. Report what changed, where it is saved, and the next available manual action.
+Confirm the intended outcome and a concise change ID. Ask about the affected user or boundary when it changes the scope. Run `rigel change <id>` to create the change. Summarize the requested outcome, affected existing behavior, and exclusions in the new `spec.md`. Keep assumptions visible.
+
+Return the change ID and draft path. Suggest `/rgx-spec <id>` and end this phase.
