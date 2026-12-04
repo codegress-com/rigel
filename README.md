@@ -1,24 +1,31 @@
-<p align="center">
-  <img src="assets/rigel-logo.svg" alt="/rigel" width="640">
-</p>
+<img src="assets/docs/rigel-hero.svg" alt="" width="1080">
 
-<h1 align="center">rigel</h1>
+# Rigel
 
-Rigel guides you through building a web, mobile, or desktop app in your coding agent. You decide what to build and when to continue. At the end you have source code that has been reviewed and verified, with instructions for running it.
+**Build an app with your coding agent, from the first brief to reviewed source.** Shape requirements and compare UI previews in chat. You approve the scope before the agent builds it and accept the result after verification and independent review.
 
-## Get started
+[Install Rigel](docs/install.md) · [Build your first app](docs/user-guide.md#build-your-first-app) · [Browse the workflow](docs/workflow.md)
 
-1. **Set up Rigel once.** Follow the installation guide to add the terminal command and connect the skills to your agent. [Install Rigel](docs/install.md).
-2. **Choose where to start.** For a new app, start with `rgx-new` and describe your idea. For an existing app, open its repository and start with `rgx-onboard`. [Build your first app](docs/user-guide.md#build-your-first-app) or [bring an existing app](docs/user-guide.md#adopt-an-existing-app).
-3. **Pick up where you left off.** Start `rgx-status` to see what is ready and what needs your input next. [Resume work and find outputs](docs/user-guide.md#resume-work-and-find-outputs).
+## Choose where to start
 
-## Help and feedback
+- **I have an app idea.** Open a project folder in your agent, invoke `rgx-new`, and describe what someone should be able to do. [Follow the first app tutorial](docs/user-guide.md#build-your-first-app).
+- **I have a codebase.** Open its repository and invoke `rgx-onboard` to capture how the app works today before proposing a change. [Adopt an existing app](docs/user-guide.md#adopt-an-existing-app).
+- **I have work in progress.** Invoke `rgx-status` to see the next step and which decision or check is holding it up. [Resume work](docs/user-guide.md#resume-work-and-find-outputs).
 
-Tell us what you are trying to do. You can ask a question, report a bug, or suggest an improvement. [Choose an issue form](https://github.com/codegress-com/rigel/issues/new/choose) or [see what to include](CONTRIBUTING.md).
+## How a change moves through Rigel
 
-## Project information
+[![Set scope, approve, build, verify and review, accept, then hand off.](assets/docs/change-workflow.svg)](docs/workflow.md)
 
-- [Development guide](docs/development.md)
-- [Project workflow specification](.rigel/specs/workflow.md)
-- [Brand mark](assets/rigel-symbol.png)
-- [MIT License](LICENSE)
+You start each phase in the agent chat. The approved scope, review findings, and acceptance record stay with the project. Verification records the actual Makefile results for the source revision under review. The handoff gives the receiving team that revision and instructions to build and run it.
+
+## Pick a starting stack
+
+| Building | Built-in profile |
+| --- | --- |
+| A browser app | [`web/nextjs`](stacks/web/nextjs/guide.md) |
+| An Android or iOS app | [`mobile/expo`](stacks/mobile/expo/guide.md) |
+| A Windows or macOS app | [`desktop/tauri`](stacks/desktop/tauri/guide.md) |
+
+Use the [adoption guide](docs/user-guide.md#adopt-an-existing-app) for a repository with an existing stack.
+
+[Get unstuck](docs/troubleshooting.md) · [Develop Rigel](docs/development.md) · [Ask a question or share feedback](CONTRIBUTING.md) · [MIT License](LICENSE)
