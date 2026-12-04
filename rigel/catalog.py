@@ -1,0 +1,50 @@
+"""Discover and validate stack manifests."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import re
+
+ROOT = Path(__file__).resolve().parent.parent
+PROFILE_ID = re.compile(r"(web|mobile|desktop)/[a-z][a-z0-9-]*")
+TASK_ID = re.compile(r"[a-z][a-z0-9-]*")
+
+
+def argv(value: object, label: str) -> list[str]:
+    if not isinstance(value, list) or not value or not all(isinstance(part, str) and part for part in value):
+        raise ValueError(f"{label} must contain a nonempty argument list.")
+    return value
+
+
+def catalog(root: Path = ROOT) -> dict[str, dict]:
+    profiles = {}
+    for manifest in sorted((root / "stacks").glob("*/*/manifest.json")):
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+        identifier = manifest.parent.relative_to(root / "stacks").as_posix()
+        if not PROFILE_ID.fullmatch(identifier) or data["id"] != identifier:
+            raise ValueError(f"Invalid profile identity: {manifest}")
+        if not isinstance(data["description"], str) or not data["description"].strip():
+            raise ValueError(f"Missing profile description: {identifier}")
+        generator = argv(data["generator"], f"{identifier} generator")
+        if generator.count("{name}") != 1:
+            raise ValueError(f"The generator must consume one project name: {identifier}")
+        for key in ("requirements", "lockfiles"):
+            argv(data[key], f"{identifier} {key}")
+        for lock in data["lockfiles"]:
+            if Path(lock).is_absolute() or ".." in Path(lock).parts:
+                raise ValueError(f"Unsafe lockfile path: {identifier}")
+        commands = data["commands"]
+        if not {"run", "build", "test", "lint"} <= commands.keys():
+            raise ValueError(f"Missing standard targets: {identifier}")
+        for target, command in commands.items():
+            if not TASK_ID.fullmatch(target):
+                raise ValueError(f"Invalid target: {target}")
+            argv(command, target)
+        for filename in ("AGENTS.md", "guide.md"):
+            if not (manifest.parent / filename).is_file():
+                raise ValueError(f"Missing stack guidance: {identifier}/{filename}")
+        profiles[identifier] = data
+    if not profiles:
+        raise ValueError("The stack catalog is empty.")
+    return profiles

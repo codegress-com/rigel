@@ -1,0 +1,1 @@
+Use Expo Router and native interaction patterns. Keep device permissions scoped to the feature that needs them. Preserve platform-specific behavior and run acceptance scenarios on a built Android or iOS target.

@@ -1,0 +1,16 @@
+name: Bug report
+description: Report a phase, command, or project profile that behaves incorrectly.
+title: "[Bug] "
+body:
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What happened?
+      description: Include the command, expected result, and shortest reproduction.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Rigel revision, agent, operating system, and stack if relevant.

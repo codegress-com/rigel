@@ -1,0 +1,76 @@
+{
+  "id": "mobile/expo",
+  "description": "Expo and React Native with TypeScript and Expo Router",
+  "generator": [
+    "pnpm",
+    "dlx",
+    "create-expo-app@5.0.0",
+    "{name}",
+    "--yes",
+    "--no-install",
+    "--no-agents-md",
+    "--template",
+    "expo-template-default@58.0.37"
+  ],
+  "requirements": [
+    "node",
+    "pnpm"
+  ],
+  "lockfiles": [
+    "pnpm-lock.yaml"
+  ],
+  "commands": {
+    "run": [
+      "pnpm",
+      "exec",
+      "expo",
+      "start"
+    ],
+    "build": [
+      "pnpm",
+      "exec",
+      "expo",
+      "export"
+    ],
+    "lint": [
+      "pnpm",
+      "exec",
+      "eslint",
+      "."
+    ],
+    "test": [
+      "pnpm",
+      "run",
+      "test"
+    ],
+    "build-android": [
+      "pnpm",
+      "exec",
+      "expo",
+      "run:android",
+      "--no-bundler"
+    ],
+    "build-ios": [
+      "pnpm",
+      "exec",
+      "expo",
+      "run:ios",
+      "--no-bundler"
+    ]
+  },
+  "scaffold_files": [
+    {
+      "source": "adaptations/use-color-scheme.web.ts",
+      "target": "src/hooks/use-color-scheme.web.ts",
+      "previous_sha256": "84f19b5c1a8e941ab9868d2e83f6e61db11d3d9bf4fa91fac979bcd0fdc8019b"
+    },
+    {
+      "source": "adaptations/eslint.config.cjs",
+      "target": "eslint.config.cjs"
+    }
+  ],
+  "dev_dependencies": {
+    "eslint": "9.39.5",
+    "eslint-config-expo": "58.0.4"
+  }
+}

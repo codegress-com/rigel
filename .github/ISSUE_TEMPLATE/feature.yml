@@ -1,0 +1,18 @@
+name: Feature request
+description: Suggest an improvement to Rigel or a stack profile.
+title: "[Feature] "
+body:
+  - type: textarea
+    id: use-case
+    attributes:
+      label: What are you trying to do?
+      description: Describe the workflow and what makes it difficult today.
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What outcome would help?
+      description: Include a short example if possible.
+    validations:
+      required: true

@@ -1,0 +1,146 @@
+"""Run project-owned development tasks through the Makefile."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+
+PACKAGE_LOCKS = {
+    "pnpm-lock.yaml": ("pnpm", "install", "--frozen-lockfile"),
+    "package-lock.json": ("npm", "ci"),
+    "yarn.lock": ("yarn", "install", "--immutable"),
+}
+
+
+def read_config(root: Path) -> dict:
+    return json.loads((root / ".rigel" / "project.json").read_text(encoding="utf-8"))
+
+
+def execute(root: Path, argv: list[str] | tuple[str, ...]) -> int:
+    return subprocess.run(argv, cwd=root, check=False).returncode
+
+
+def doctor(config: dict) -> int:
+    requirements = sorted({"git", "make", "osv-scanner", *config["requirements"]})
+    missing = [command for command in requirements if shutil.which(command) is None]
+    for command in requirements:
+        print(f"{'missing' if command in missing else 'ready'}: {command}")
+    return int(bool(missing))
+
+
+def install(root: Path, config: dict) -> int:
+    command = config["commands"].get("install")
+    if command:
+        return execute(root, command)
+    for lock, locked_command in PACKAGE_LOCKS.items():
+        if lock in config["lockfiles"] and (root / lock).is_file():
+            return execute(root, locked_command)
+    if "pnpm-lock.yaml" in config["lockfiles"] and config["generator"]:
+        return execute(root, ("pnpm", "install", "--no-frozen-lockfile"))
+    raise ValueError("Configure a reproducible install command in .rigel/project.json.")
+
+
+def report_sources(root: Path, config: dict) -> set[Path]:
+    sources = set()
+    for entry in config["lockfiles"]:
+        path = (root / entry).resolve()
+        if not path.is_relative_to(root) or not path.is_file():
+            raise ValueError(f"Required dependency inventory is missing or outside the project: {entry}")
+        sources.add(path)
+    if not sources:
+        raise ValueError("No supported dependency inventory is configured. Record the coverage gap.")
+    return sources
+
+
+def scan(root: Path, config: dict, mode: str) -> int:
+    artifacts = root / ".rigel" / "reports"
+    if not artifacts.resolve().is_relative_to(root):
+        raise ValueError("The report directory must remain inside the project.")
+    artifacts.mkdir(exist_ok=True)
+    report = artifacts / f"{mode}.json"
+    if report.is_symlink():
+        raise ValueError("The report path must be a regular file.")
+    report.unlink(missing_ok=True)
+    sources = report_sources(root, config)
+    with tempfile.TemporaryDirectory(prefix="rigel-scan-") as directory:
+        policy = Path(directory) / "osv-scanner.toml"
+        policy.write_text("# Scan defaults are controlled by Rigel.\n", encoding="utf-8")
+        args = [
+            "osv-scanner", "scan", "source", "--config", str(policy),
+            "--format=json", "--all-packages",
+        ]
+        for path in sorted(sources):
+            args.extend(["--lockfile", str(path)])
+        if mode == "licenses":
+            allowed = config["allowed_licenses"]
+            if not allowed or any(
+                not isinstance(entry, str) or not entry
+                or not all(char.isascii() and (char.isalnum() or char in "-.+") for char in entry)
+                for entry in allowed
+            ):
+                raise ValueError("Configure an explicit SPDX license allowlist in .rigel/project.json.")
+            args.append("--licenses=" + ",".join(allowed))
+        else:
+            args.append("--all-vulns")
+        process = subprocess.run(args, cwd=root, capture_output=True, check=False, text=True)
+    if process.stderr:
+        print(process.stderr.rstrip(), file=sys.stderr)
+    if not process.stdout.strip():
+        raise ValueError("The scanner produced no structured findings.")
+    result = json.loads(process.stdout)
+    report.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    print(f"Scanner report: {report.relative_to(root)} (exit {process.returncode})")
+    if process.returncode:
+        return process.returncode
+    results = result.get("results", [])
+    observed = {
+        (root / item["source"]["path"]).resolve()
+        for item in results if item.get("source", {}).get("path") and item.get("packages")
+    }
+    if sources - observed:
+        skipped = ", ".join(str(path.relative_to(root)) for path in sorted(sources - observed))
+        raise ValueError(f"Scanner did not establish package coverage for: {skipped}")
+    if mode == "licenses":
+        packages = [package for item in results for package in item.get("packages", [])]
+        for package in packages:
+            if not package.get("licenses") or "UNKNOWN" in package["licenses"]:
+                label = package.get("package", {}).get("name", "unknown package")
+                raise ValueError(f"License metadata requires review: {label}")
+    return 0
+
+
+def run_task(root: Path, task: str) -> int:
+    config = read_config(root)
+    if task == "doctor":
+        return doctor(config)
+    if task == "install":
+        return install(root, config)
+    if task in {"cve", "licenses"}:
+        return scan(root, config, task)
+    if task == "docs":
+        missing = [path for path in ("README.md", "docs/development.md") if not (root / path).is_file()]
+        if missing:
+            raise ValueError(f"Missing documentation: {', '.join(missing)}")
+        print("Documentation entry points are present.")
+        return 0
+    command = config["commands"].get(task)
+    if not command:
+        raise ValueError(f"Configure the {task} command in .rigel/project.json before verification.")
+    if not isinstance(command, list) or not all(isinstance(part, str) and part for part in command):
+        raise ValueError(f"Invalid argument list for task: {task}")
+    return execute(root, command)
+
+
+if __name__ == "__main__":
+    try:
+        if len(sys.argv) != 2:
+            raise ValueError("Supply one project task.")
+        raise SystemExit(run_task(Path(__file__).resolve().parents[2], sys.argv[1]))
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        print(f"Rigel: {error}", file=sys.stderr)
+        raise SystemExit(2)

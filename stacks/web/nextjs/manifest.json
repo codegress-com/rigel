@@ -1,0 +1,58 @@
+{
+  "id": "web/nextjs",
+  "description": "Next.js App Router with React, TypeScript, and Tailwind CSS",
+  "generator": [
+    "pnpm",
+    "dlx",
+    "create-next-app@16.5.0",
+    "{name}",
+    "--yes",
+    "--ts",
+    "--tailwind",
+    "--eslint",
+    "--app",
+    "--src-dir",
+    "--use-pnpm",
+    "--skip-install",
+    "--disable-git",
+    "--no-agent-feedback"
+  ],
+  "requirements": [
+    "node",
+    "pnpm"
+  ],
+  "lockfiles": [
+    "pnpm-lock.yaml"
+  ],
+  "commands": {
+    "run": [
+      "pnpm",
+      "run",
+      "dev"
+    ],
+    "build": [
+      "pnpm",
+      "run",
+      "build"
+    ],
+    "lint": [
+      "pnpm",
+      "exec",
+      "eslint",
+      "."
+    ],
+    "test": [
+      "pnpm",
+      "run",
+      "test"
+    ],
+    "ui-init": [
+      "pnpm",
+      "dlx",
+      "shadcn@4.24.0",
+      "init",
+      "--defaults",
+      "--yes"
+    ]
+  }
+}

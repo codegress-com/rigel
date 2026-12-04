@@ -1,0 +1,13 @@
+{
+  "id": "desktop/tauri",
+  "description": "Tauri 2 with React, Vite, TypeScript, and Rust",
+  "generator": ["pnpm", "dlx", "create-tauri-app@4.7.5", "{name}", "--manager", "pnpm", "--template", "react-ts", "--tauri-version", "2", "--yes"],
+  "requirements": ["node", "pnpm", "cargo", "rustc"],
+  "lockfiles": ["pnpm-lock.yaml", "src-tauri/Cargo.lock"],
+  "commands": {
+    "run": ["pnpm", "exec", "tauri", "dev"],
+    "build": ["pnpm", "exec", "tauri", "build", "--no-bundle"],
+    "lint": ["pnpm", "exec", "tsc", "--noEmit"],
+    "test": ["pnpm", "run", "test"]
+  }
+}
