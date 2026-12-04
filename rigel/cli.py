@@ -3,16 +3,19 @@
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tomllib
 
+from .artifacts import CHANGE_FILES, prepare
 from .catalog import ROOT, catalog
 from .change import add_change, approval
 from .project import adopt, create, write_new
 from .verification import check_verification, run_verification
+from .workflow import STAGES, baseline, checkpoint, next_action
 
 
 def doctor() -> int:
@@ -42,17 +45,19 @@ def status(root: Path) -> int:
         print("No Rigel state. Use the new-project or onboarding skill.")
         return 0
     config = state / "project.json"
+    if not config.is_file():
+        drafts = state / "drafts"
+        for path in sorted(drafts.iterdir()) if drafts.is_dir() else ():
+            if path.is_dir() and (path / "brief.md").is_file():
+                print(f"Draft {path.name}: /rgx-spec or /rgx-init")
+        return 0
     print(f"Project: {root.resolve()}")
-    print(f"Settings: {config.relative_to(root)}" if config.is_file() else "Settings are pending.")
+    print(f"Profile: {json.loads(config.read_text(encoding='utf-8'))['profile']}")
+    if (state / "onboarding-baseline.md").is_file() and not (state / "specs" / "adopted-baseline.md").is_file():
+        print("Onboarding baseline needs approval: /rgx-onboard")
     changes = sorted(path for path in (state / "changes").iterdir() if path.is_dir()) if (state / "changes").is_dir() else []
     for path in changes:
-        progress = [
-            stage for stage, name in (
-                ("spec", "spec.md"), ("plan", "tasks.md"),
-                ("verification", "verification.md"), ("review", "review.md"), ("acceptance", "acceptance.md"),
-            ) if (path / name).is_file()
-        ]
-        print(f"  {path.name}: {', '.join(progress) or 'draft'}")
+        print(f"  {path.name}: {next_action(root, path.name)}")
     if not changes:
         print("No proposed changes.")
     return 0
@@ -85,6 +90,8 @@ def parser() -> argparse.ArgumentParser:
     args = argparse.ArgumentParser(prog="rigel", description=__doc__)
     commands = args.add_subparsers(dest="command", required=True)
     commands.add_parser("profiles", help="List stack profiles")
+    guide = commands.add_parser("guide", help="Read the guide for one catalog profile")
+    guide.add_argument("profile")
     commands.add_parser("validate-catalog", help="Validate stack manifests")
     commands.add_parser("doctor", help="Check shared tooling")
     self_scan = commands.add_parser("self-check", help="Check the dependency scope of the Rigel runner")
@@ -92,6 +99,7 @@ def parser() -> argparse.ArgumentParser:
     init = commands.add_parser("init", help="Create a project with an upstream generator")
     init.add_argument("profile")
     init.add_argument("destination", type=Path)
+    init.add_argument("--draft", help="Import a project draft from the destination parent")
     onboard = commands.add_parser("onboard", help="Prepare Rigel files in an existing project")
     onboard.add_argument("root", type=Path, nargs="?", default=Path.cwd())
     for name in ("status", "check-docs"):
@@ -100,6 +108,22 @@ def parser() -> argparse.ArgumentParser:
     change = commands.add_parser("change", help="Open a proposed change")
     change.add_argument("id")
     change.add_argument("--root", type=Path, default=Path.cwd())
+    artifact = commands.add_parser("prepare", help="Create missing workflow documents from templates")
+    artifact.add_argument("kind", choices=("draft", "brand", "onboarding", *CHANGE_FILES))
+    artifact.add_argument("id", nargs="?")
+    artifact.add_argument("--root", type=Path, default=Path.cwd())
+    adopt_baseline = commands.add_parser("baseline", help="Inspect or record an approved onboarding baseline")
+    adopt_baseline.add_argument("--root", type=Path, default=Path.cwd())
+    options = adopt_baseline.add_mutually_exclusive_group()
+    options.add_argument("--record", metavar="REVIEWED_DIGEST")
+    options.add_argument("--check", action="store_true")
+    phase = commands.add_parser("checkpoint", help="Check or record the current inputs to a completed phase")
+    phase.add_argument("id")
+    phase.add_argument("stage", choices=STAGES)
+    phase.add_argument("--root", type=Path, default=Path.cwd())
+    options = phase.add_mutually_exclusive_group(required=True)
+    options.add_argument("--record", action="store_true")
+    options.add_argument("--check", action="store_true")
     approve = commands.add_parser("approval", help="Inspect or record approved specification inputs")
     approve.add_argument("id")
     approve.add_argument("--root", type=Path, default=Path.cwd())
@@ -124,6 +148,11 @@ def run(args: argparse.Namespace) -> int:
             return 0
         case "doctor":
             return doctor()
+        case "guide":
+            if args.profile not in catalog():
+                raise ValueError(f"Unknown stack: {args.profile}. Run rigel profiles.")
+            print((ROOT / "stacks" / args.profile / "guide.md").read_text(encoding="utf-8"), end="")
+            return 0
         case "self-check":
             return self_check(args.mode)
         case "status":
@@ -132,6 +161,12 @@ def run(args: argparse.Namespace) -> int:
             return check_docs(args.root)
         case "change":
             return add_change(args.root, args.id)
+        case "prepare":
+            return prepare(args.root, args.kind, args.id)
+        case "baseline":
+            return baseline(args.root, args.record, args.check)
+        case "checkpoint":
+            return checkpoint(args.root, args.id, args.stage, args.record)
         case "approval":
             return approval(args.root, args.id, args.record, args.check)
         case "verify":
@@ -145,7 +180,7 @@ def run(args: argparse.Namespace) -> int:
             profiles = catalog()
             if args.profile not in profiles:
                 raise ValueError(f"Unknown stack: {args.profile}. Run rigel profiles.")
-            create(args.destination, profiles[args.profile])
+            create(args.destination, profiles[args.profile], args.draft)
             return 0
     raise ValueError(f"Unknown command: {args.command}")
 

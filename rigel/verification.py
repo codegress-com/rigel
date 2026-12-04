@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -12,6 +13,7 @@ import tempfile
 from .change import approved_fingerprint, one_change
 
 COMMAND = ("make", "verify")
+SCAN_OUTPUTS = ("cve.json", "licenses.json")
 # Workflow records and generated reports can be written without changing the app.
 SOURCE_SCOPE = (
     ".",
@@ -79,8 +81,13 @@ def run_verification(root: Path, identifier: str) -> int:
     try:
         report.unlink(missing_ok=True)
         log.unlink(missing_ok=True)
+        for name in SCAN_OUTPUTS:
+            (report.parent / name).unlink(missing_ok=True)
+        environment = {**os.environ, "RIGEL_SCAN_REPORT_DIR": str(report.parent)}
         with log.open("xb") as output:
-            result = subprocess.run(COMMAND, cwd=root, stdout=output, stderr=subprocess.STDOUT, check=False)
+            result = subprocess.run(
+                COMMAND, cwd=root, env=environment, stdout=output, stderr=subprocess.STDOUT, check=False,
+            )
         try:
             unchanged = revision(root) == commit and approved_fingerprint(change) == specification
         except ValueError:
@@ -97,6 +104,10 @@ def run_verification(root: Path, identifier: str) -> int:
             "passed": passed,
             "source_unchanged": unchanged,
             "log_sha256": digest_file(log),
+            "scan_sha256": {
+                name: digest_file(report.parent / name)
+                for name in SCAN_OUTPUTS if (report.parent / name).is_file()
+            },
             "recorded_at": datetime.now(timezone.utc).isoformat(),
         })
         print(f"Verification {'passed' if passed else 'failed'}: {report.relative_to(root)}")
@@ -106,7 +117,7 @@ def run_verification(root: Path, identifier: str) -> int:
         lock.rmdir()
 
 
-def check_verification(root: Path, identifier: str) -> int:
+def verification_snapshot(root: Path, identifier: str) -> tuple[dict, bytes]:
     root = root.resolve()
     change = one_change(root, identifier)
     report, log, lock = report_paths(root, identifier)
@@ -124,7 +135,19 @@ def check_verification(root: Path, identifier: str) -> int:
         raise ValueError("Verification is stale for this revision or specification. Run verification again.")
     if not log.is_file() or data.get("log_sha256") != digest_file(log):
         raise ValueError("The recorded Makefile output is missing or changed. Run verification again.")
+    scans = data.get("scan_sha256", {})
+    if not isinstance(scans, dict) or not scans.keys() <= set(SCAN_OUTPUTS):
+        raise ValueError("The recorded scan inventory is invalid. Run verification again.")
+    for name, digest in scans.items():
+        path = report.parent / name
+        if not path.is_file() or digest_file(path) != digest:
+            raise ValueError(f"The recorded scan output changed: {name}. Run verification again.")
     if lock.exists() or report.read_bytes() != recorded:
         raise ValueError("The verification run changed. Check again after it completes.")
-    print(f"Current verification: {data['commit']} ({report.relative_to(root)})")
+    return data, recorded
+
+
+def check_verification(root: Path, identifier: str) -> int:
+    data, _ = verification_snapshot(root, identifier)
+    print(f"Current verification: {data['commit']} (.rigel/reports/{identifier}/verification.json)")
     return 0

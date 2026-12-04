@@ -1,10 +1,14 @@
 ---
 name: rgx-new
-description: Start a project and learn how its creator wants to work.
+description: Guide a person starting a new app through a short conversation to produce a reusable project brief.
 ---
 
-# Rigel new
+# Start a project
 
-Ask a few questions about the intended users, outcomes, target platforms, data, and the creator's experience. Adapt your wording and detail to their answers. Record the brief in a persistent draft location and tell the user where it is. Suggest the specification skill as the next manual action.
+Use when the user explicitly starts this phase. Find out who will create the app, how comfortable they are with technical choices, and what they want to control. Use product language by default. Offer more technical detail when it helps a decision. Ask about the user of the app, the first useful outcome, and target platforms. Ask about accounts, sensitive data, device features, integrations, or offline use only when the idea makes them relevant.
 
-Complete this phase and return control to the user. Report what changed, where it is saved, and the next available manual action.
+Ask one consequential question at a time. Reuse earlier answers. If a preference is reversible, suggest a default and record the assumption. State why a choice matters when it changes the project's scope or risk.
+
+Confirm a project slug and a parent folder for a future app directory. Run `rigel prepare draft <slug> --root <parent>` and complete `<parent>/.rigel/drafts/<slug>/brief.md`. Leave the specification and brand documents for their phases. A resumed conversation should reuse the existing draft.
+
+Summarize the intended outcome and assumptions. Point the user to the brief and suggest `/rgx-spec`. End this phase.

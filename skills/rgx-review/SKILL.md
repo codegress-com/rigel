@@ -1,12 +1,14 @@
 ---
 name: rgx-review
-description: Collect an independent review of verified code and rendered UI.
+description: Request an independent review of verified source, specification coverage, engineering rules, and release evidence.
 ---
 
-# Rigel review
+# Review independently
 
-Run `rigel verify <id> --check`. Give a separate reviewer read-only access to the diff, exact approved specification, AGENTS.md instructions, verification evidence, and screens. Ask for completeness, correctness, maintainability, regressions, and findings from license and vulnerability checks. Require the implementation and review contexts to be distinct. Record the reviewer evidence and findings in review.md. Mark review incomplete when independence or required evidence is unavailable. Send defects back to implementation or specification as appropriate.
+Use when explicitly invoked. Run `rigel verify <id> --check`, then `rigel prepare review <id>`. Give a separate reviewer in a fresh context the exact diff base and revision, approved spec and UI, applicable `AGENTS.md`, engineering and stack guidance, test and scan output, and any implemented UI evidence. Ask them to inspect without editing. If independence is unavailable, record an incomplete review.
 
-Review the engineering standards explicitly. Check domain terminology, placement of invariants, dependencies across boundaries, component composition, and reuse of shadcn/ui atoms where applicable.
+Ask the reviewer to map every requirement and scenario to the implementation and evidence. Check failure paths, permissions, data integrity, architecture boundaries, code maintainability, component reuse, visual states, operational docs, and vulnerability and license findings pertinent to the change. Confirm the reports covered the declared inventories and relevant native targets. Each finding should say where it occurs, impact, severity, and what would prove the fix.
 
-Complete this phase and return control to the user. Report what changed, where it is saved, and the next available manual action.
+Record the reviewer and findings in `review.md`. Use `Decision: changes-requested` for blocking findings and `Decision: incomplete` when required review inputs are missing. Route implementation defects back to `/rgx-implement`, and spec changes back to `/rgx-spec`. When the independent conclusion is a pass, set `Decision: pass` and run `rigel checkpoint <id> review --record`.
+
+Summarize the findings and suggest `/rgx-accept <id>` for a current passing review. End this phase.

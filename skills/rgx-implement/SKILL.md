@@ -1,12 +1,14 @@
 ---
 name: rgx-implement
-description: Implement a change according to its approved requirements and plan.
+description: Build the approved change in task order and prepare its source revision for verification.
 ---
 
-# Rigel implement
+# Implement the change
 
-Check the approved inputs with `rigel approval <id> --check`. Read applicable AGENTS.md instructions and follow tasks.md. Implement the behavior and its tests, update application documentation, and run useful focused Make targets. Record progress and prepare a clean Git revision of the application for verification. Route changes to intended behavior to fresh specification approval. Suggest verification when implementation is ready.
+Use when explicitly invoked. Run `rigel checkpoint <id> plan --check` and `rigel prepare implement <id>`. Read the accepted proposal, plan, applicable `AGENTS.md`, engineering policy, and relevant stack guide. Inspect Git state and protect the user's existing changes.
 
-Apply the engineering standards. Keep domain rules outside rendering and infrastructure. Extend reusable shadcn/ui atoms with variants and compose the feature UI above them.
+Follow task order. Keep business decisions out of rendering and tools, validate access and data at the owning boundary, and keep app-specific compositions above shared UI atoms. Implement failure behavior and migrations within the accepted scope. Run focused Make targets as appropriate. For a dependency change, review the lockfile diff and run `make cve` and `make licenses` before treating the dependency as settled.
 
-Complete this phase and return control to the user. Report what changed, where it is saved, and the next available manual action.
+Update affected app docs in the regular project tree. Use `implementation.md` for task progress and local results. Keep `design.md` and `tasks.md` stable while executing; a material design change goes back to planning, and a behavior change goes back to specification approval. Bring only authorized application changes into a Git revision for verification.
+
+Report completed work and any remaining blockers. When ready, suggest `/rgx-verify <id>`. End this phase.

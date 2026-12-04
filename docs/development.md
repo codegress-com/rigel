@@ -26,3 +26,19 @@ The [engineering policy](../policies/engineering.md) defines domain-driven bound
 Run `rigel verify <change-id>` from the application's Git root to run `make verify` and record its actual result. The application files and the Makefile configuration must match the committed revision. Local specifications, change records, and generated reports can be edited independently. The approved specification fingerprint includes the referenced visuals stored with the change.
 
 The result and captured output live in `.rigel/reports/<change-id>/verification.json` and `.rigel/reports/<change-id>/verify.log`. Project documents should link to the evidence from the run used for review. Review, acceptance, and handoff use `rigel verify <change-id> --check` to validate the commit, approval fingerprint, and log. Failed or interrupted runs leave no reusable passing record. The result covers the actual project Makefile checks. Independent review, target coverage, and user acceptance have their own evidence.
+
+## Deterministic phase operations
+
+Use the shared Python command as the script layer behind the skills. Its templates live under `templates/`. `rigel prepare <kind> [id]` seeds missing documents and preserves edits. For new apps, `rigel prepare draft <slug> --root <parent>` seeds the brief, specification, and brand notes. `rigel init <profile> <destination> --draft <slug>` imports them within the generated project. Omit `--draft` when scaffolding directly from the CLI.
+
+Use `rigel baseline` to get an onboarding draft fingerprint and `rigel baseline --record <digest>` after the user approves that version. Use `rigel approval <id>` and `rigel approval <id> --record <digest>` for a proposed change. Both record operations reject stale digests.
+
+`rigel checkpoint <id> <stage> --record` records the inputs to a completed `plan`, `review`, `accept`, or `handoff`. `--check` reevaluates those inputs. The plan binds the approved specification to the design and tasks. Review also binds current passing verification and completed verification notes to the review report. Acceptance checks the review and publishes the completed baseline in `.rigel/specs/changes/`. Handoff checks acceptance. An editable note alone is insufficient to pass a checkpoint. Changing a recorded note or required input calls for the affected phase to be checked and recorded again.
+
+Scripts check recorded decisions and artifact integrity. Skills and their reviewers determine whether the specification is adequate, the evidence covers the approved scope, the reviewer was independent, and the user actually approved or accepted the displayed result. Keep records for each decision and return to the manual phase when evidence is unavailable.
+
+The generated Makefile uses `.rigel/tools/project.py`. Scan outputs produced by this runner during `rigel verify` live alongside the change's verification log and are fingerprinted in its JSON record. Standalone scans write under `.rigel/reports/`. Adopted projects with custom Make recipes should document where their evidence is produced and what it covers. Project copies generated before this change may still write scanner outputs to the shared reports directory.
+
+## Extending the catalog
+
+Place each new profile in `stacks/<platform>/<stack>/`. Provide `manifest.json`, `AGENTS.md`, and `guide.md`. Declare command argument arrays, tool prerequisites, and dependency inventory paths in the manifest. Pin the upstream generator and keep adaptation files small. For a replacement, record the expected upstream digest so a source drift stops scaffolding. Describe target-specific setup, architecture boundaries, UI, and what the Make targets can actually verify. Validate manifest changes with `rigel validate-catalog`.

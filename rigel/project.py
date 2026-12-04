@@ -5,15 +5,14 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
-import re
 import shutil
 import subprocess
 import tempfile
 
+from .artifacts import NAME, completed_text, copy_template, draft_path, template_text
 from .catalog import ROOT
 from .project_runner import PACKAGE_LOCKS
 
-NAME = re.compile(r"[a-z][a-z0-9-]{0,62}")
 LICENSES = ["Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "MIT"]
 BASE_TARGETS = ("doctor", "install", "run", "build", "lint", "test", "docs", "cve", "licenses")
 
@@ -63,8 +62,12 @@ def configure(root: Path, config: dict, guidance: str, adopted: bool) -> None:
     write_new(state / "project.json", json.dumps(config, indent=2) + "\n")
     write_new(state / "tools" / "project.py", (ROOT / "rigel" / "project_runner.py").read_text(encoding="utf-8"))
     write_new(state / "engineering.md", (ROOT / "policies" / "engineering.md").read_text(encoding="utf-8"))
-    write_new(state / "specs" / "README.md", "# Accepted specifications\n\nRecord accepted behavior here after user approval.\n")
+    profile_root = ROOT / "stacks" / config["profile"]
+    if (profile_root / "guide.md").is_file():
+        write_new(state / "stack-guide.md", (profile_root / "guide.md").read_text(encoding="utf-8"))
+    write_new(state / "specs" / "README.md", "# Accepted specifications\n\nEach accepted change records current behavior for its scope and identifies any earlier requirements it supersedes. Follow those links when reading the baseline.\n")
     write_new(state / "changes" / "README.md", "# Changes\n\nKeep proposals, approval, plans, verification and reviews by change ID.\n")
+    write_new(state / "reports" / ".gitignore", "*\n!.gitignore\n")
     if (root / "Makefile").exists():
         write_new(state / "makefile-reference", makefile(set(config["commands"])))
         print("Existing Makefile preserved. Align its targets with .rigel/makefile-reference.")
@@ -73,7 +76,7 @@ def configure(root: Path, config: dict, guidance: str, adopted: bool) -> None:
     agents = root / "AGENTS.md"
     instructions = (
         "Read .rigel/specs and the approved change before editing. "
-        "Use the project Makefile for development and verification. Read .rigel/engineering.md for domain boundaries and UI composition. "
+        "Use the project Makefile for development and verification. Read .rigel/engineering.md and .rigel/stack-guide.md when present. "
         "Keep application docs up to date and report incomplete checks.\n\n"
         + guidance.rstrip() + "\n"
     )
@@ -83,21 +86,13 @@ def configure(root: Path, config: dict, guidance: str, adopted: bool) -> None:
     else:
         write_new(agents, "# Project instructions\n\n" + instructions)
     write_new(root / "README.md", f"# {root.name}\n\nSee [Development](docs/development.md) to start.\n")
-    write_new(root / "docs" / "development.md", (
-        "# Development\n\nRun `make doctor`, `make install`, and `make run` from the repository root. "
-        "Run `make verify` for the configured verification tasks. See the project configuration for target-specific commands.\n"
-    ))
-    write_new(root / "docs" / "operations.md", (
-        "# Operations\n\nUse the accepted source revision and build instructions in the handoff. "
-        "Record application-specific runtime settings, data setup, and recovery steps before handoff.\n"
-    ))
+    for name in ("development.md", "operations.md"):
+        write_new(root / "docs" / name, template_text("docs", name))
     if adopted:
-        write_new(state / "onboarding.md", (
-            "# Repository onboarding\n\n"
-            f"Detected profile: {config['profile']}\n\n"
-            "Review code, tests, documentation, and CI. Record evidenced behavior and open questions, "
-            "then obtain approval of the baseline. Verify the Makefile contract and dependency coverage.\n"
-        ))
+        copy_template("project", state / "onboarding.md")
+        copy_template("project", state / "onboarding-baseline.md")
+    else:
+        copy_template("project", state / "brand.md")
 
 
 def apply_scaffold_files(root: Path, profile_root: Path, profile: dict) -> None:
@@ -130,7 +125,7 @@ def apply_scaffold_files(root: Path, profile_root: Path, profile: dict) -> None:
         package_file.write_text(json.dumps(package, indent=2) + "\n", encoding="utf-8")
 
 
-def create(dest: Path, profile: dict) -> None:
+def create(dest: Path, profile: dict, draft_id: str | None = None) -> None:
     dest = dest.resolve()
     if not NAME.fullmatch(dest.name):
         raise ValueError("Use a lowercase project slug, for example sample-app.")
@@ -140,6 +135,10 @@ def create(dest: Path, profile: dict) -> None:
         raise ValueError(f"Destination already exists: {dest}")
     if shutil.which(profile["generator"][0]) is None:
         raise ValueError(f"Generator prerequisite is missing: {profile['generator'][0]}")
+    inputs = {}
+    if draft_id:
+        for name in ("brief.md", "spec.md", "brand.md"):
+            inputs[name] = completed_text(draft_path(dest.parent, draft_id, name))
     with tempfile.TemporaryDirectory(prefix=".rigel-init-", dir=dest.parent) as temp:
         staging = Path(temp)
         args = [dest.name if arg == "{name}" else arg for arg in profile["generator"]]
@@ -160,6 +159,11 @@ def create(dest: Path, profile: dict) -> None:
         apply_scaffold_files(generated, profile_root, profile)
         guidance = (profile_root / "AGENTS.md").read_text(encoding="utf-8")
         configure(generated, config, guidance, adopted=False)
+        if inputs:
+            state = generated / ".rigel"
+            write_new(state / "brief.md", inputs["brief.md"])
+            write_new(state / "changes" / "initial-scope" / "spec.md", inputs["spec.md"])
+            (state / "brand.md").write_text(inputs["brand.md"], encoding="utf-8")
         dest.mkdir()
         try:
             for child in generated.iterdir():

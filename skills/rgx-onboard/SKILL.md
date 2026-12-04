@@ -1,12 +1,14 @@
 ---
 name: rgx-onboard
-description: Adopt an existing repository into the Rigel workflow.
+description: Adopt an existing codebase of any stack, document observed behavior, and ask the user to approve its baseline.
 ---
 
-# Rigel onboard
+# Adopt a repository
 
-Inspect the repository, regular project documentation, tests, build files, and applicable AGENTS.md instructions. Describe observed behavior and link it to evidence. Identify unverified assumptions. Run `rigel onboard <path>` only after confirming the intended root. Populate .rigel/onboarding.md with findings and prepare the baseline specification. Record it in .rigel/specs after explicit approval. Preserve existing project files and AGENTS.md. Reconcile existing Make targets with the recorded contract. Record verification coverage gaps before suggesting the change skill.
+Use when explicitly invoked. Confirm the application root, then inspect applicable `AGENTS.md`, manifests and lockfiles, build and CI configuration, routes or entry points, representative tests, and product documentation. Start read-only. Distinguish observed behavior, documented claims, and unverified assumptions. Ask the user about ambiguities that would change the baseline.
 
-Use the engineering standards as a guide to describe the existing architecture and identify improvement opportunities without rewriting project organization during adoption.
+Run `rigel onboard <root>` if the project has no Rigel state. Resume existing onboarding from its artifacts and use `rigel prepare onboarding` at the root if a template is missing. Complete `.rigel/onboarding.md` and `.rigel/onboarding-baseline.md`. Link behavior to evidence. Keep existing operating instructions and Make targets. If the root lacked `AGENTS.md`, tailor its generated guidance to the actual conventions and commands. Use the reference Makefile to fill gaps in the root Makefile without replacing existing recipes. Inspect untrusted project commands before executing them.
 
-Complete this phase and return control to the user. Report what changed, where it is saved, and the next available manual action.
+Record actual ecosystem and target coverage. For an unsupported stack, document the verified commands and inventories and map them to the shared Make targets. A missing test or scanner stays a gap. Keep source refactors and architecture migrations for later proposals.
+
+Run `rigel baseline`, present the baseline and uncertainties, then use `rigel baseline --record <digest>` only after explicit approval of that version. Report its path and recommend `/rgx-change` once the baseline is accepted. End this phase.

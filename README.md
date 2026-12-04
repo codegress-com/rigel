@@ -30,7 +30,7 @@ make run
 
 ## Current scope
 
-This initial implementation includes skill instructions, stack manifests, project scaffolding, adoption support, a portable Makefile, approval fingerprints, and verification records tied to committed source. Skills guide artifact-based plan, review, and acceptance steps. Those steps depend on the appropriate agent capabilities and user decisions. See the development guide for verification coverage.
+Rigel includes guided skills, pinned web, mobile, and desktop generator profiles, and an adoption workflow for existing codebases. Scripts scaffold projects and workflow documents, run Makefile checks, and verify that approvals, plans, reviews, and handoffs refer to the current inputs. The engineering and stack guides cover domain boundaries, UI composition, dependencies, and target-specific verification. Use the user guide for manual phases and the development guide for command and evidence contracts.
 
 - [User guide](docs/user-guide.md)
 - [Development guide](docs/development.md)
