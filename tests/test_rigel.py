@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from rigel.catalog import catalog
-from rigel.cli import add_change, approval, fingerprint, one_change
+from rigel.change import add_change, approval, fingerprint, one_change
 from rigel.project import adopt, apply_scaffold_files, create
 from rigel.project_runner import read_config, report_sources, scan
 

@@ -22,6 +22,6 @@ Invoke `rgx-new` for a new project. Rigel asks about the intended users, applica
 | `rgx-handoff` | Prepares an accepted source revision and documentation for manual deployment. |
 | `rgx-status` | Shows progress and the available next action. |
 
-Start phases yourself. For visually significant work, approve the final specification with its chosen visual reference before implementation. Rerun verification and review after any code change. Review evidence is incomplete when a separate reviewer or required evidence is unavailable.
+Start phases yourself. For visually significant work, approve the final specification with its chosen visual reference before implementation. Before verification, commit the application and its build configuration in its own Git repository. The verification command binds the Makefile result to that revision and to the approved specification. Rerun verification and review after any code change. Review evidence is incomplete when a separate reviewer or required evidence is unavailable.
 
 Project specifications and change records live in `.rigel/specs/` and `.rigel/changes/`. Application code, assets, the root Makefile, `AGENTS.md`, and application documentation are regular project files.
