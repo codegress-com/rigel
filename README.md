@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/rigel-logo.svg" alt="/rigel" width="240">
+  <img src="assets/rigel-logo.svg" alt="/rigel" width="640">
 </p>
 
 <h1 align="center">rigel</h1>
