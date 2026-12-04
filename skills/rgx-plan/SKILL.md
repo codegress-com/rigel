@@ -9,6 +9,6 @@ Use when explicitly invoked. Run `rigel approval <id> --check`, then `rigel prep
 
 Describe the affected modules and ownership, implementation choices, permissions or data flows, compatibility and migration concerns, and verification prerequisites in `design.md`. Keep lightweight features compact. For complex business behavior, locate invariants and adapters explicitly. For visual work, map layouts and states to existing components and identify the few new primitives or compositions needed.
 
-In `tasks.md`, give each task a stable ID and link every requirement and scenario to a task and evidence. Order work by prerequisites. Include docs and actual target checks. Call out a consequential trade-off and ask for a decision if needed. Route scope changes to `/rgx-spec`.
+In `tasks.md`, start each task list item with a stable ID such as `T1` and link every requirement and scenario to a task and evidence. Order work by prerequisites. Include docs and actual target checks. Call out a consequential trade-off and ask for a decision if needed. Route scope changes to `/rgx-spec`.
 
-Run `rigel checkpoint <id> plan --record` when the plan is complete. Keep progress in implementation notes. Summarize the approach and next manual action `/rgx-implement <id>`. End this phase.
+Run `rigel checkpoint <id> plan --record` when the plan is complete. Record progress using `rigel progress <id>` during implementation and keep the plan documents stable. Summarize the approach and next manual action `/rgx-implement <id>`. End this phase.

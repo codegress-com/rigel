@@ -17,3 +17,5 @@ Use this profile for a Windows or macOS app with a React and TypeScript interfac
 ## Evidence
 
 `make build` builds an unbundled binary for the host target. Record OS, architecture, toolchain, UI behavior, exercised native capabilities, and both `pnpm-lock.yaml` and `src-tauri/Cargo.lock` scan coverage. A macOS run establishes macOS evidence. Use an appropriate Windows host or runner for Windows acceptance. State checks limited by the target's available automation and observe the affected scenarios manually when appropriate.
+
+On a fresh scaffold, `make install` creates the Cargo lockfile before installing JavaScript dependencies. Run `rigel readiness` from the app root to check both inventories.

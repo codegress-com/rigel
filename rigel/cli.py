@@ -10,11 +10,14 @@ import subprocess
 import sys
 import tomllib
 
-from .artifacts import CHANGE_FILES, prepare
+from .artifacts import CHANGE_FILES, NAME, completed_text, prepare
 from .catalog import ROOT, catalog
 from .change import add_change, approval
+from .progress import STATES, progress, task_progress
+from .readiness import readiness, readiness_status
+from .visual import visual
 from .project import adopt, create, write_new
-from .verification import check_verification, run_verification
+from .verification import check_verification, git, run_verification
 from .workflow import STAGES, baseline, checkpoint, next_action
 
 
@@ -49,15 +52,36 @@ def status(root: Path) -> int:
         drafts = state / "drafts"
         for path in sorted(drafts.iterdir()) if drafts.is_dir() else ():
             if path.is_dir() and (path / "brief.md").is_file():
-                print(f"Draft {path.name}: /rgx-spec or /rgx-init")
+                try:
+                    completed_text(path / "spec.md")
+                    action = "/rgx-init"
+                except ValueError:
+                    action = "/rgx-spec"
+                print(f"Draft {path.name}: {action} (before final approval)")
         return 0
     print(f"Project: {root.resolve()}")
     print(f"Profile: {json.loads(config.read_text(encoding='utf-8'))['profile']}")
+    print(f"Dependency readiness: {readiness_status(root)}")
+    try:
+        if Path(git(root, "rev-parse", "--show-toplevel")).resolve() != root.resolve():
+            print("Source revision: the app needs its own Git root before verification.")
+        else:
+            git(root, "rev-parse", "--verify", "HEAD")
+    except ValueError:
+        print("Source revision: create the first local application commit before verification.")
     if (state / "onboarding-baseline.md").is_file() and not (state / "specs" / "adopted-baseline.md").is_file():
         print("Onboarding baseline needs approval: /rgx-onboard")
-    changes = sorted(path for path in (state / "changes").iterdir() if path.is_dir()) if (state / "changes").is_dir() else []
+    changes = sorted(path for path in (state / "changes").iterdir() if path.is_dir() and (path / "spec.md").is_file()) if (state / "changes").is_dir() else []
     for path in changes:
         print(f"  {path.name}: {next_action(root, path.name)}")
+        if (path / "tasks.md").is_file():
+            try:
+                progress_states = task_progress(path)
+            except ValueError:
+                continue
+            print("    Tasks: " + ", ".join(
+                f"{sum(current == name for current in progress_states.values())} {name}" for name in STATES
+            ))
     if not changes:
         print("No proposed changes.")
     return 0
@@ -101,7 +125,8 @@ def parser() -> argparse.ArgumentParser:
     self_scan.add_argument("mode", choices=("cve", "licenses"))
     init = commands.add_parser("init", help="Create a project with an upstream generator")
     init.add_argument("profile")
-    init.add_argument("destination", type=Path)
+    init.add_argument("destination", type=Path, nargs="?")
+    init.add_argument("--parent", type=Path, help="Create the app under this directory using the draft slug")
     init.add_argument("--draft", help="Import a project draft from the destination parent")
     onboard = commands.add_parser("onboard", help="Prepare Rigel files in an existing project")
     onboard.add_argument("root", type=Path, nargs="?", default=Path.cwd())
@@ -133,6 +158,19 @@ def parser() -> argparse.ArgumentParser:
     options = approve.add_mutually_exclusive_group()
     options.add_argument("--record", metavar="REVIEWED_DIGEST")
     options.add_argument("--check", action="store_true")
+    ready = commands.add_parser("readiness", help="Check all configured dependency inventories against project policy")
+    ready.add_argument("--root", type=Path, default=Path.cwd())
+    task = commands.add_parser("progress", help="Read or update progress without editing the plan")
+    task.add_argument("id")
+    task.add_argument("--root", type=Path, default=Path.cwd())
+    task.add_argument("--set", nargs=2, metavar=("TASK", "STATE"))
+    view = commands.add_parser("visual", help="Render, link, or record the visual decision")
+    view.add_argument("id")
+    view.add_argument("action", choices=("pending", "none", "deferred", "selected", "render", "links"))
+    view.add_argument("value", nargs="?")
+    view.add_argument("--root", type=Path, default=Path.cwd())
+    view.add_argument("--kind", choices=("first", "scoped"))
+    view.add_argument("--playwright", type=Path)
     verify = commands.add_parser("verify", help="Run or check verification for an approved change")
     verify.add_argument("id")
     verify.add_argument("--root", type=Path, default=Path.cwd())
@@ -172,6 +210,12 @@ def run(args: argparse.Namespace) -> int:
             return checkpoint(args.root, args.id, args.stage, args.record)
         case "approval":
             return approval(args.root, args.id, args.record, args.check)
+        case "readiness":
+            return readiness(args.root)
+        case "progress":
+            return progress(args.root, args.id, *(args.set or (None, None)))
+        case "visual":
+            return visual(args.root, args.id, args.action, args.value, args.playwright, args.kind)
         case "verify":
             return check_verification(args.root, args.id) if args.check else run_verification(args.root, args.id)
         case "install-skills":
@@ -183,7 +227,14 @@ def run(args: argparse.Namespace) -> int:
             profiles = catalog()
             if args.profile not in profiles:
                 raise ValueError(f"Unknown stack: {args.profile}. Run rigel profiles.")
-            create(args.destination, profiles[args.profile], args.draft)
+            if args.destination is not None and args.parent is not None:
+                raise ValueError("Choose either an explicit destination or --parent.")
+            destination = args.destination
+            if destination is None:
+                if not args.draft or not NAME.fullmatch(args.draft):
+                    raise ValueError("Supply a destination or a valid --draft slug with optional --parent.")
+                destination = (args.parent or Path.cwd()) / args.draft
+            create(destination, profiles[args.profile], args.draft)
             return 0
     raise ValueError(f"Unknown command: {args.command}")
 

@@ -26,9 +26,9 @@ Rigel asks who will use the app and what matters for the first version. It saves
 
 Run `/rgx-init`. For this example, confirm `web/nextjs` and the new destination `~/projects/reading-list`. Tell the agent whether you have logos, fonts, colors, or references. For example, “I have no existing brand. Use a calm editorial style, make the add action easy to find, and keep it readable on a phone.”
 
-Rigel imports the draft as `initial-scope` and creates the app's `Makefile`, `AGENTS.md`, and `.rigel/stack-guide.md`. Switch the agent workspace to the new app root if the session still points to the parent. Shared project notes let you continue in a new session.
+Rigel imports the draft as `initial-scope` and creates the app's `Makefile`, `AGENTS.md`, and `.rigel/stack-guide.md`. Switch the agent workspace to the new app root if the session still points to the parent. Shared project notes let you continue in a new session. Ask the agent to run `make doctor`, `make install`, and `rigel readiness` before building. If the starting stack conflicts with the license policy, review the named packages and scope with the agent and decide how to proceed. Some findings can come from development tools or other operating systems in the same inventory.
 
-Run `/rgx-ui initial-scope`. Compare the three rendered layouts using the same sample articles and tasks. Ask for revisions or pick a design and explain what you want to keep. Rigel records your choice in `.rigel/changes/initial-scope/ui.md` with the previews under `ui/`. For a later change without visual impact, move straight from scope to final spec approval.
+Run `/rgx-ui initial-scope`. Open the preview links and try adding an article in each of the three rendered layouts. Compare how easily you can do the same task on a phone and a desktop. Ask for revisions or pick a design and explain what you want to keep. Rigel records your choice in `.rigel/changes/initial-scope/ui.md` with the previews under `ui/`. For a later change without visual impact, ask the agent to record that in the specification and present it for approval.
 
 ### 3. Approve the specification and build
 

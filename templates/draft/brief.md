@@ -1,5 +1,7 @@
 # Project brief
 
+Display name: <!-- rigel:required Enter the project name as users see it. -->
+
 ## Purpose and people
 
 <!-- rigel:required Replace with the intended users, problem, and first useful outcome. -->

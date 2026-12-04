@@ -17,6 +17,7 @@
     "--disable-git",
     "--no-agent-feedback"
   ],
+  "generator_config_env": ["NEXT_PRIVATE_TEST_CONFIG_DIR"],
   "requirements": [
     "node",
     "pnpm"

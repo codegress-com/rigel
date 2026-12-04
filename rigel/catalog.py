@@ -29,6 +29,12 @@ def catalog(root: Path = ROOT) -> dict[str, dict]:
         generator = argv(data["generator"], f"{identifier} generator")
         if generator.count("{name}") != 1:
             raise ValueError(f"The generator must consume one project name: {identifier}")
+        config_env = data.get("generator_config_env", [])
+        if not isinstance(config_env, list) or not all(
+            isinstance(key, str) and re.fullmatch(r"[A-Z][A-Z0-9_]*CONFIG_DIR", key)
+            for key in config_env
+        ):
+            raise ValueError(f"Invalid generator configuration directory variables: {identifier}")
         for key in ("requirements", "lockfiles"):
             argv(data[key], f"{identifier} {key}")
         for lock in data["lockfiles"]:

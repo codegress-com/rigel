@@ -3,7 +3,8 @@
 import hashlib
 from pathlib import Path
 
-from .artifacts import NAME, copy_template, state_path
+from .artifacts import NAME, completed_text, copy_template, state_path
+from .visual import require_visual_decision
 
 
 def one_change(root: Path, identifier: str) -> Path:
@@ -18,12 +19,15 @@ def add_change(root: Path, identifier: str) -> int:
         raise ValueError("Initialize or adopt the project before opening a change.")
     path.mkdir(exist_ok=False, parents=True)
     copy_template("change", path / "spec.md")
+    (path / "visual-state.json").write_text('{"mode":"pending","kind":"scoped"}\n', encoding="utf-8")
     print(path)
     return 0
 
 
 def fingerprint(path: Path) -> str:
     sources = [path / "spec.md"]
+    if (path / "visual-state.json").is_file():
+        sources.append(path / "visual-state.json")
     visual = path / "ui.md"
     if visual.is_file():
         sources.append(visual)
@@ -44,21 +48,30 @@ def approval(root: Path, identifier: str, approved_digest: str | None, check: bo
     if check:
         print(f"Approved inputs: {approved_fingerprint(path)}")
         return 0
+    validate_proposal(path)
     digest = fingerprint(path)
-    stamp = path / "approved.sha256"
-    if stamp.is_symlink():
-        raise ValueError("Approval must be a regular file.")
+    stamp = state_path(root, "changes", identifier, "approved.sha256")
+    presented = state_path(root, "changes", identifier, "presented.sha256")
     if approved_digest is None:
+        presented.write_text(digest + "\n", encoding="utf-8")
         print(digest)
     else:
-        if approved_digest != digest:
-            raise ValueError("The reviewed inputs changed. Show the current version to the user.")
+        if not presented.is_file() or presented.read_text(encoding="utf-8").strip() != approved_digest or approved_digest != digest:
+            raise ValueError("The reviewed inputs changed or were never presented. Show the current version to the user.")
         stamp.write_text(digest + "\n", encoding="utf-8")
         print(f"Recorded user-approved inputs: {digest}")
     return 0
 
 
+def validate_proposal(path: Path) -> None:
+    completed_text(path / "spec.md")
+    if (path / "ui.md").exists():
+        completed_text(path / "ui.md")
+    require_visual_decision(path)
+
+
 def approved_fingerprint(path: Path) -> str:
+    validate_proposal(path)
     digest = fingerprint(path)
     stamp = path / "approved.sha256"
     if stamp.is_symlink() or not stamp.is_file() or stamp.read_text(encoding="utf-8").strip() != digest:

@@ -18,4 +18,6 @@
 
 ## Constraints and open decisions
 
+Add `Persistence: browser-local` and the relevant recovery and concurrent-write scenarios for changes storing user data in the browser.
+
 <!-- Record dependencies, existing behavior to preserve, and unresolved decisions. Resolve decisions that affect acceptance before approval. -->
