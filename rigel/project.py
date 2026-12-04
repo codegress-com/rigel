@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -52,7 +53,7 @@ verify: doctor build lint test docs cve licenses
 """
 
 
-def configure(root: Path, config: dict, guidance: str, adopted: bool) -> None:
+def configure(root: Path, config: dict, guidance: str, adopted: bool, display_name: str | None = None) -> None:
     state = root / ".rigel"
     if state.exists() or state.is_symlink():
         raise ValueError("A Rigel project already exists here.")
@@ -85,7 +86,27 @@ def configure(root: Path, config: dict, guidance: str, adopted: bool) -> None:
             file.write("\n## Rigel workflow\n\n" + instructions)
     else:
         write_new(agents, "# Project instructions\n\n" + instructions)
-    write_new(root / "README.md", f"# {root.name}\n\nSee [Development](docs/development.md) to start.\n")
+    readme = f"""# {display_name or root.name}
+
+Run these commands from this folder:
+
+```sh
+make doctor
+make install
+make run
+```
+
+Open the address or application window shown by the development command.
+Use `make help` to see the development and verification targets.
+
+See [Development](docs/development.md) and [Operations](docs/operations.md).
+"""
+    if adopted:
+        write_new(root / "README.md", readme)
+    else:
+        if (root / "README.md").is_symlink():
+            raise ValueError("The generated README must be a regular file.")
+        (root / "README.md").write_text(readme, encoding="utf-8")
     for name in ("development.md", "operations.md"):
         write_new(root / "docs" / name, template_text("docs", name))
     if adopted:
@@ -126,12 +147,12 @@ def apply_scaffold_files(root: Path, profile_root: Path, profile: dict) -> None:
 
 
 def create(dest: Path, profile: dict, draft_id: str | None = None) -> None:
-    dest = dest.resolve()
+    dest = dest.parent.resolve() / dest.name
     if not NAME.fullmatch(dest.name):
         raise ValueError("Use a lowercase project slug, for example sample-app.")
     if not dest.parent.is_dir():
         raise ValueError("The destination parent must exist.")
-    if dest.exists():
+    if dest.exists() or dest.is_symlink():
         raise ValueError(f"Destination already exists: {dest}")
     if shutil.which(profile["generator"][0]) is None:
         raise ValueError(f"Generator prerequisite is missing: {profile['generator'][0]}")
@@ -142,7 +163,15 @@ def create(dest: Path, profile: dict, draft_id: str | None = None) -> None:
     with tempfile.TemporaryDirectory(prefix=".rigel-init-", dir=dest.parent) as temp:
         staging = Path(temp)
         args = [dest.name if arg == "{name}" else arg for arg in profile["generator"]]
-        subprocess.run(args, cwd=staging, check=True, timeout=600)
+        preferences = staging / "generator-config"
+        preferences.mkdir()
+        environment = dict(os.environ)
+        for key in profile.get("generator_config_env", []):
+            environment[key] = str(preferences)
+        try:
+            subprocess.run(args, cwd=staging, env=environment, check=True, timeout=600)
+        except subprocess.SubprocessError as error:
+            raise ValueError(f"{profile['id']} generator failed. Your draft is intact. Check the generator output, then retry initialization.") from error
         generated = staging / dest.name
         if not generated.is_dir() or generated.is_symlink():
             raise ValueError("The generator did not create the expected project directory.")
@@ -158,12 +187,20 @@ def create(dest: Path, profile: dict, draft_id: str | None = None) -> None:
         profile_root = ROOT / "stacks" / profile["id"]
         apply_scaffold_files(generated, profile_root, profile)
         guidance = (profile_root / "AGENTS.md").read_text(encoding="utf-8")
-        configure(generated, config, guidance, adopted=False)
+        display_name = next((line.removeprefix("Display name:").strip()
+                             for line in inputs.get("brief.md", "").splitlines()
+                             if line.startswith("Display name:")), None)
+        configure(generated, config, guidance, adopted=False, display_name=display_name)
         if inputs:
             state = generated / ".rigel"
             write_new(state / "brief.md", inputs["brief.md"])
             write_new(state / "changes" / "initial-scope" / "spec.md", inputs["spec.md"])
             (state / "brand.md").write_text(inputs["brand.md"], encoding="utf-8")
+            write_new(state / "changes" / "initial-scope" / "visual-state.json", '{"mode":"pending","kind":"first"}\n')
+        subprocess.run(["git", "init", "--quiet"], cwd=generated, check=True)
+        git_root = subprocess.check_output(["git", "rev-parse", "--show-toplevel"], cwd=generated, text=True)
+        if Path(git_root.strip()).resolve() != generated.resolve():
+            raise ValueError("Could not establish an independent application Git root.")
         dest.mkdir()
         try:
             for child in generated.iterdir():

@@ -9,6 +9,6 @@ Use when the user explicitly starts this phase. Find out who will create the app
 
 Ask one consequential question at a time. Reuse earlier answers. If a preference is reversible, suggest a default and record the assumption. State why a choice matters when it changes the project's scope or risk.
 
-Confirm a project slug and a parent folder for a future app directory. Run `rigel prepare draft <slug> --root <parent>` and complete `<parent>/.rigel/drafts/<slug>/brief.md`. Leave the specification and brand documents for their phases. A resumed conversation should reuse the existing draft.
+Keep the display name in the user’s language and record it on the `Display name:` line. Suggest a lowercase ASCII slug and use it as the default folder name under the chosen parent. Preserve explicit exclusions in the brief, offer a reversible default for unimportant choices, and keep the recap to scope, assumptions, and the next command. Run `rigel prepare draft <slug> --root <parent>` and complete `<parent>/.rigel/drafts/<slug>/brief.md`. Leave the specification and brand documents for their phases. A resumed conversation should reuse the existing draft.
 
 Summarize the intended outcome and assumptions. Point the user to the brief and suggest `/rgx-spec`. End this phase.

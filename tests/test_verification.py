@@ -9,6 +9,8 @@ import unittest
 from unittest.mock import patch
 
 from rigel.change import add_change, approval, fingerprint, one_change
+from rigel.visual import visual
+from rigel.workflow import checkpoint, next_action
 from rigel.verification import check_verification, run_verification
 
 
@@ -19,6 +21,8 @@ class VerificationTests(unittest.TestCase):
         self.root = Path(temporary.name).resolve()
         self.git("init", "--quiet")
         (self.root / ".rigel").mkdir()
+        (self.root / ".rigel/project.json").write_text("{}")
+        self.git("add", ".rigel/project.json")
         (self.root / "source.txt").write_text("first revision\n")
         (self.root / "Makefile").write_text(
             'verify:\n\t@echo "verification ran"\n\t@test "$$RIGEL_FAIL_FIXTURE" != 1\n'
@@ -27,6 +31,8 @@ class VerificationTests(unittest.TestCase):
         self.identifier = "add-export"
         add_change(self.root, self.identifier)
         self.change = one_change(self.root, self.identifier)
+        (self.change / "spec.md").write_text("# Fixture scope")
+        visual(self.root, self.identifier, "none", None, None, None)
         self.approve()
         self.reports = self.root / ".rigel" / "reports" / self.identifier
 
@@ -41,6 +47,7 @@ class VerificationTests(unittest.TestCase):
         self.git("commit", "--quiet", "-m", "Set fixture source revision")
 
     def approve(self):
+        approval(self.root, self.identifier, None, False)
         approval(self.root, self.identifier, fingerprint(self.change), False)
 
     def verify(self):
@@ -80,6 +87,7 @@ class VerificationTests(unittest.TestCase):
         with patch.dict(os.environ, {"RIGEL_FAIL_FIXTURE": "1"}):
             self.assertEqual(self.verify(), 1)
         evidence = json.loads((self.reports / "verification.json").read_text())
+        self.assertTrue(json.loads(next((self.reports / "history").glob("*/verification.json")).read_text())["passed"])
         self.assertFalse(evidence["passed"])
         self.assertNotEqual(evidence["exit_code"], 0)
         with self.assertRaisesRegex(ValueError, "did not pass"):
@@ -92,6 +100,34 @@ class VerificationTests(unittest.TestCase):
         evidence = json.loads((self.reports / "verification.json").read_text())
         self.assertFalse(evidence["passed"])
         self.assertFalse(evidence["source_unchanged"])
+
+    def test_storage_review_needs_all_evidence_and_routes_current_findings(self):
+        (self.change / "spec.md").write_text("# Browser storage\n\nPersistence: browser-local\n")
+        self.approve()
+        (self.change / "design.md").write_text("Design")
+        (self.change / "tasks.md").write_text("- T1 Test persistence")
+        checkpoint(self.root, self.identifier, "plan", True)
+        self.assertEqual(self.verify(), 0)
+        (self.change / "verification.md").write_text("Verified")
+        review = self.change / "review.md"
+        review.write_text("Decision: pass\n")
+        with self.assertRaisesRegex(ValueError, "browser storage recovery"):
+            checkpoint(self.root, self.identifier, "review", True)
+
+        visuals = self.change / "implemented-ui"
+        visuals.mkdir()
+        (visuals / "browser.log").write_text("Test output")
+        items = {name: {"passed": True, "command": "make test", "artifact": "browser.log"}
+                 for name in ("reopen", "malformed", "overlapping_write")}
+        (visuals / "storage-evidence.json").write_text(json.dumps(items))
+        self.assertEqual(checkpoint(self.root, self.identifier, "review", True), 0)
+
+        current = json.loads((self.reports / "verification.json").read_text())
+        lines = f"Revision: {current['commit']}\nApproved specification: {current['approved_spec_sha256']}\n"
+        review.write_text(lines + "Decision: changes-requested\n")
+        self.assertEqual(next_action(self.root, self.identifier), "/rgx-implement (review requests changes)")
+        review.write_text(lines.replace(current["approved_spec_sha256"], "previous") + "Decision: changes-requested\n")
+        self.assertTrue(next_action(self.root, self.identifier).startswith("/rgx-review"))
 
     def test_an_active_run_prevents_a_second_check_or_run(self):
         self.assertEqual(self.verify(), 0)

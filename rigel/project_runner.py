@@ -35,6 +35,14 @@ def doctor(config: dict) -> int:
 
 
 def install(root: Path, config: dict) -> int:
+    if config.get("generator"):
+        for lock in config["lockfiles"]:
+            cargo_lock = root / lock
+            if cargo_lock.name == "Cargo.lock" and not cargo_lock.is_file():
+                manifest = cargo_lock.with_name("Cargo.toml")
+                code = execute(root, ("cargo", "generate-lockfile", "--manifest-path", str(manifest)))
+                if code:
+                    return code
     command = config["commands"].get("install")
     if command:
         return execute(root, command)
@@ -97,9 +105,17 @@ def scan(root: Path, config: dict, mode: str) -> int:
     result = json.loads(process.stdout)
     report.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(f"Scanner report: {report.relative_to(root)} (exit {process.returncode})")
-    if process.returncode:
-        return process.returncode
     results = result.get("results", [])
+    if mode == "licenses":
+        for item in results:
+            source = item.get("source", {}).get("path", "unknown inventory")
+            print(f"License inventory: {source}")
+            for record in item.get("packages", []):
+                licenses = record.get("licenses") or ["UNKNOWN"]
+                findings = record.get("license_violations") or (licenses if "UNKNOWN" in licenses else [])
+                if findings:
+                    package = record.get("package", {})
+                    print(f"  {package.get('name', 'unknown')}@{package.get('version', '?')}: {', '.join(findings)}")
     observed = {
         (root / item["source"]["path"]).resolve()
         for item in results if item.get("source", {}).get("path") and item.get("packages")
@@ -107,6 +123,8 @@ def scan(root: Path, config: dict, mode: str) -> int:
     if sources - observed:
         skipped = ", ".join(str(path.relative_to(root)) for path in sorted(sources - observed))
         raise ValueError(f"Scanner did not establish package coverage for: {skipped}")
+    if process.returncode:
+        return process.returncode
     if mode == "licenses":
         packages = [package for item in results for package in item.get("packages", [])]
         for package in packages:

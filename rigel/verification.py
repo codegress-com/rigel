@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 
@@ -35,7 +36,10 @@ def git(root: Path, *args: str) -> str:
 def revision(root: Path) -> str:
     if Path(git(root, "rev-parse", "--show-toplevel")).resolve() != root:
         raise ValueError("Verification must run at the root of the application's Git repository.")
-    commit = git(root, "rev-parse", "--verify", "HEAD")
+    try:
+        commit = git(root, "rev-parse", "--verify", "HEAD")
+    except ValueError as error:
+        raise ValueError("Create the first local application commit with git add and git commit before verification.") from error
     if git(root, "status", "--porcelain=v1", "--untracked-files=all", "--ignore-submodules=none", "--", *SOURCE_SCOPE):
         raise ValueError("Commit or set aside application changes before verifying a revision.")
     return commit
@@ -79,6 +83,17 @@ def run_verification(root: Path, identifier: str) -> int:
     except FileExistsError as error:
         raise ValueError("A verification lock is present. Wait for the active run before retrying.") from error
     try:
+        if report.is_file():
+            history = report.parent / "history"
+            if history.resolve() != history:
+                raise ValueError("Verification history must remain inside the report directory.")
+            history.mkdir(exist_ok=True)
+            archived = Path(tempfile.mkdtemp(prefix="run-", dir=history))
+            for artifact in (report, log, *(report.parent / name for name in SCAN_OUTPUTS)):
+                if artifact.is_file() and not artifact.is_symlink():
+                    shutil.copyfile(artifact, archived / artifact.name)
+        config_file = root / ".rigel" / "project.json"
+        config = json.loads(config_file.read_text(encoding="utf-8")) if config_file.is_file() else {}
         report.unlink(missing_ok=True)
         log.unlink(missing_ok=True)
         for name in SCAN_OUTPUTS:
@@ -104,6 +119,10 @@ def run_verification(root: Path, identifier: str) -> int:
             "passed": passed,
             "source_unchanged": unchanged,
             "log_sha256": digest_file(log),
+            "dependency_policy": {
+                "lockfiles": config.get("lockfiles", []),
+                "allowed_licenses": config.get("allowed_licenses", []),
+            },
             "scan_sha256": {
                 name: digest_file(report.parent / name)
                 for name in SCAN_OUTPUTS if (report.parent / name).is_file()
