@@ -36,5 +36,5 @@ This initial implementation includes skill instructions, stack manifests, projec
 - [Development guide](docs/development.md)
 - [Project workflow specification](.rigel/specs/workflow.md)
 - [Issue and contribution guidance](CONTRIBUTING.md)
-- [Brand mark](assets/rigel-symbol.svg)
+- [Brand mark](assets/rigel-symbol.png)
 - [MIT License](LICENSE)
