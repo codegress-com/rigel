@@ -17,6 +17,19 @@ def argv(value: object, label: str) -> list[str]:
     return value
 
 
+def profile_rule_paths(profile_root: Path, data: dict) -> list[Path]:
+    names = data.get("rule_files", [])
+    if not isinstance(names, list) or not all(
+        isinstance(name, str) and re.fullmatch(r"[a-z][a-z0-9-]*\.md", name) for name in names
+    ) or len(names) != len(set(names)):
+        raise ValueError(f"Invalid rule_files in {profile_root / 'manifest.json'}")
+    paths = [profile_root / "rules" / name for name in names]
+    for path in paths:
+        if path.resolve() != path or not path.is_file():
+            raise ValueError(f"Missing regular stack rule: {path}")
+    return paths
+
+
 def catalog(root: Path = ROOT) -> dict[str, dict]:
     profiles = {}
     for manifest in sorted((root / "stacks").glob("*/*/manifest.json")):
@@ -50,6 +63,7 @@ def catalog(root: Path = ROOT) -> dict[str, dict]:
         for filename in ("AGENTS.md", "guide.md"):
             if not (manifest.parent / filename).is_file():
                 raise ValueError(f"Missing stack guidance: {identifier}/{filename}")
+        profile_rule_paths(manifest.parent.resolve(), data)
         profiles[identifier] = data
     if not profiles:
         raise ValueError("The stack catalog is empty.")

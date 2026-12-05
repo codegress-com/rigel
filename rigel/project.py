@@ -11,7 +11,7 @@ import subprocess
 import tempfile
 
 from .artifacts import NAME, completed_text, copy_template, draft_path, template_text
-from .catalog import ROOT
+from .catalog import ROOT, profile_rule_paths
 from .project_runner import PACKAGE_LOCKS
 
 LICENSES = ["Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "MIT"]
@@ -67,6 +67,10 @@ def configure(root: Path, config: dict, guidance: str, adopted: bool, display_na
     profile_root = ROOT / "stacks" / config["profile"]
     if (profile_root / "guide.md").is_file():
         write_new(state / "stack-guide.md", (profile_root / "guide.md").read_text(encoding="utf-8"))
+    manifest = profile_root / "manifest.json"
+    if manifest.is_file():
+        for source in profile_rule_paths(profile_root, json.loads(manifest.read_text(encoding="utf-8"))):
+            write_new(state / "stack-rules" / source.name, source.read_text(encoding="utf-8"))
     write_new(state / "specs" / "README.md", "# Accepted specifications\n\nEach accepted change records current behavior for its scope and identifies any earlier requirements it supersedes. Follow those links when reading the baseline.\n")
     write_new(state / "changes" / "README.md", "# Changes\n\nKeep proposals, approval, plans, verification and reviews by change ID.\n")
     write_new(state / "reports" / ".gitignore", "*\n!.gitignore\n")

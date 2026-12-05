@@ -2,6 +2,11 @@
 
 Read the approved change, `.rigel/engineering.md`, and the relevant sections of `.rigel/stack-guide.md`. Preserve the Expo SDK and Router conventions established by the project.
 
+### Load the rules for the current change
+
+- Read `.rigel/stack-rules/data.md` before choosing a data path, integration, or persistence boundary.
+- Read `.rigel/stack-rules/ui-and-tests.md` when composing screens, selecting primitives, or planning verification.
+
 ### Place code by ownership
 
 | Location | Responsibility |
