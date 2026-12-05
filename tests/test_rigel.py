@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from rigel.catalog import catalog
+from rigel.catalog import ROOT, catalog, profile_rule_paths
 from rigel.change import add_change, approval, fingerprint, one_change
 from rigel.readiness import readiness
 from rigel.progress import progress
@@ -28,6 +28,13 @@ class ProjectTests(unittest.TestCase):
 
     def test_catalog_lists_all_first_profiles(self):
         self.assertEqual(set(catalog()), {"web/nextjs", "mobile/expo", "desktop/tauri"})
+
+    def test_rule_paths_require_unique_local_markdown_files(self):
+        for names in (["../data.md"], ["data.md", "data.md"]):
+            with self.assertRaisesRegex(ValueError, "Invalid rule_files"):
+                profile_rule_paths(self.root, {"rule_files": names})
+        with self.assertRaisesRegex(ValueError, "Missing regular stack rule"):
+            profile_rule_paths(self.root, {"rule_files": ["data.md"]})
 
     def test_onboard_preserves_existing_makefile_and_agent_rules(self):
         (self.root / "AGENTS.md").write_text("Existing guidance\n")
@@ -72,6 +79,11 @@ class ProjectTests(unittest.TestCase):
             ["git", "rev-parse", "--show-toplevel"], cwd=destination, text=True
         ).strip(), str(destination))
         self.assertTrue((destination / "docs/development.md").is_file())
+        profile = ROOT / "stacks/web/nextjs"
+        for rule in ("data.md", "ui-and-tests.md"):
+            self.assertEqual((destination / ".rigel/stack-rules" / rule).read_bytes(),
+                             (profile / "rules" / rule).read_bytes())
+        self.assertIn(".rigel/stack-rules/data.md", (destination / "AGENTS.md").read_text())
 
     def test_failed_generator_leaves_the_draft_and_no_destination(self):
         draft = self.root / ".rigel" / "drafts" / "first-project"

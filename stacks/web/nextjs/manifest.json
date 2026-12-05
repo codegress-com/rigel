@@ -1,6 +1,7 @@
 {
   "id": "web/nextjs",
   "description": "Next.js App Router with React, TypeScript, and Tailwind CSS",
+  "rule_files": ["data.md", "ui-and-tests.md"],
   "generator": [
     "pnpm",
     "dlx",

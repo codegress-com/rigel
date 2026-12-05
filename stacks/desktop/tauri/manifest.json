@@ -1,6 +1,7 @@
 {
   "id": "desktop/tauri",
   "description": "Tauri 2 with React, Vite, TypeScript, and Rust",
+  "rule_files": ["data.md", "ui-and-tests.md"],
   "generator": ["pnpm", "dlx", "create-tauri-app@4.7.5", "{name}", "--manager", "pnpm", "--template", "react-ts", "--tauri-version", "2", "--yes"],
   "requirements": ["node", "pnpm", "cargo", "rustc"],
   "lockfiles": ["pnpm-lock.yaml", "src-tauri/Cargo.lock"],

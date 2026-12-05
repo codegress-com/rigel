@@ -86,7 +86,7 @@ Rigel reopens a real Chromium profile, runs the checks, and records the browser 
 
 ## Extend the catalog
 
-Place `manifest.json`, `AGENTS.md`, and `guide.md` in `stacks/<platform>/<stack>/`. Declare command argument arrays, prerequisites, and dependency inventory paths. Pin the upstream generator. Keep adaptations small and record the expected upstream digest when replacing a generated file. Document setup, architecture boundaries, and which targets can be verified.
+Place `manifest.json`, `AGENTS.md`, and `guide.md` in `stacks/<platform>/<stack>/`. Declare command argument arrays, prerequisites, and dependency inventory paths. List optional `rule_files` under the profile’s `rules/` directory, and link to them from its `AGENTS.md`. Rigel copies the listed files to the app’s `.rigel/stack-rules/` during setup. Pin the upstream generator. Keep adaptations small and record the expected upstream digest when replacing a generated file. Document setup, architecture boundaries, and which targets can be verified.
 
 Validate with `rigel validate-catalog` and run `scripts/probe-profile.sh <platform/stack> <new-app-directory>` on a supported host. The probe preserves the generated app and scan evidence. Exercise native runtime behavior on the intended platforms. The [engineering policy](../policies/engineering.md) is copied to each app's `.rigel/engineering.md` and guides planning, implementation, and review.
 

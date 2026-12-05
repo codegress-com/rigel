@@ -6,7 +6,7 @@
 
 ## Scenario and platform coverage
 
-<!-- rigel:required Map scenarios to evidence and results. Identify OS, device/simulator/browser, fixture, and any important manual check. Link implemented UI captures when applicable. -->
+<!-- rigel:required Map scenarios to evidence and results. Record expected and observed behavior, including the relevant failure path. Identify OS, device, simulator or browser, viewport where relevant, and fixture. Link implemented UI captures when applicable. -->
 
 ## Gaps and findings
 

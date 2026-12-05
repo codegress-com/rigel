@@ -10,14 +10,14 @@
 
 ## Acceptance scenarios
 
-<!-- rigel:required Use S1, S2, … and link each scenario to a requirement. State setup, action, and observable result. Include the relevant alternative or denied path. -->
+<!-- rigel:required Use S1, S2, … and link each scenario to R IDs. State actor and setup, action, and observable result. Include the relevant denied, invalid, interrupted or recovery path. Name platform differences where the user experience changes. -->
 
 ## Visual impact
 
-<!-- rigel:required Link the selected visuals in ui.md, record a decision about visual feasibility, or explain why this change has no visual impact. -->
+<!-- rigel:required Record Visual impact: required or Visual impact: none on one line. For visual work link the chosen direction or explicit deferral and describe the states that affect acceptance. -->
 
 ## Constraints and open decisions
 
-Add `Persistence: browser-local` and the relevant recovery and concurrent-write scenarios for changes storing user data in the browser.
+<!-- For browser-local user data record Persistence: browser-local and define reopening, malformed values, overlapping writes and write failures. -->
 
 <!-- Record dependencies, existing behavior to preserve, and unresolved decisions. Resolve decisions that affect acceptance before approval. -->

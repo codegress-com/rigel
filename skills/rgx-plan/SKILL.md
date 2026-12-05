@@ -7,7 +7,7 @@ description: Translate an approved Rigel specification into a small implementati
 
 Use when explicitly invoked. Start with `rigel context plan <id>`. Run `rigel approval <id> --check`, then `rigel prepare plan <id>`. Read the approved spec and visual materials, applicable `AGENTS.md`, `.rigel/engineering.md`, and relevant stack guidance. Inspect only the code touched by the requirements and the boundaries it crosses.
 
-Describe the affected modules and ownership, implementation choices, permissions or data flows, compatibility and migration concerns, and verification prerequisites in `design.md`. Keep lightweight features compact. For complex business behavior, locate invariants and adapters explicitly. For visual work, map layouts and states to existing components and identify the few new primitives or compositions needed.
+In `design.md`, trace one normal path and one material failure through the concrete entry point, owning feature, data boundary and visible result. Use the stack AGENTS map for placement and keep small features compact. Add permission, migration or concurrency details when the change crosses those boundaries. For UI, name the existing atoms, new feature compositions and responsive or platform states that need evidence.
 
 In `tasks.md`, start each task list item with a stable ID such as `T1` and link every requirement and scenario to a task and evidence. Order work by prerequisites. Include docs and actual target checks. Call out a consequential trade-off and ask for a decision if needed. Route scope changes to `/rgx-spec`.
 

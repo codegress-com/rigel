@@ -8,11 +8,11 @@ Decision: pending
 
 ## Requirement coverage
 
-<!-- rigel:required Assess requirement and scenario IDs, including permissions and failure behavior. Identify missing or questionable evidence. -->
+<!-- rigel:required Map representative requirement and scenario IDs to their entry point, owning rule and evidence. Check required failure and permission cases. Identify missing or questionable evidence. -->
 
 ## Findings
 
-<!-- rigel:required Record severity, path or scenario, impact, and needed correction. Cover correctness, maintainability, engineering rules, CVE and license coverage, and docs as applicable. If clear, state which concerns were checked. -->
+<!-- rigel:required Record severity, path or scenario, impact, and needed correction. Cover correctness, maintainability and applicable AGENTS rules. For UI check atom reuse and states. Compare actual collected tests, target checks, scan inventory and docs to the approved scope. If clear, state which concerns were checked. -->
 
 <!-- Set Decision to pass only once required evidence is complete and no blocking finding is open. Use changes-requested or incomplete otherwise. -->
 

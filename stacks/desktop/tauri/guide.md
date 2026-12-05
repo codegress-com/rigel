@@ -10,6 +10,8 @@ Use this profile for a Windows or macOS app with a React and TypeScript interfac
 
 ## Structure and decisions
 
+Use the project root `AGENTS.md` for the stack-specific source layout, coding rules and a worked feature path.
+
 - Keep React views and domain workflows in regular feature modules. Keep Tauri commands and native adapters in `src-tauri/`. Define the frontend-to-native contract with explicit shapes, validate inputs on the Rust side, and make error status actionable in the interface.
 - Give each window the smallest capability set. Scope file access and URL handling to the required operations. Keep shell, filesystem, native plugins, and untrusted input behind explicit boundaries. Review changes to app permissions as part of the diff.
 - Use native file pickers and window behavior where they fit. Check menus, keyboard shortcuts, focus, text scaling, and cancellation around native dialogs and filesystem actions.

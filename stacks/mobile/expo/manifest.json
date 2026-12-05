@@ -1,6 +1,7 @@
 {
   "id": "mobile/expo",
   "description": "Expo and React Native with TypeScript and Expo Router",
+  "rule_files": ["data.md", "ui-and-tests.md"],
   "generator": [
     "pnpm",
     "dlx",
