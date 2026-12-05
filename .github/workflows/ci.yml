@@ -1,5 +1,6 @@
 name: CI
 on:
+  workflow_call:
   pull_request:
     branches: [main]
   push:
@@ -57,3 +58,6 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or !(Test-Path (Join-Path $skills 'rgx-status/SKILL.md'))) { exit 1 }
       - name: Verify the npm archive and setup
         run: npm run test:package
+      - name: Preview the npm publication
+        if: runner.os == 'Linux'
+        run: npm publish --dry-run --access public --ignore-scripts
