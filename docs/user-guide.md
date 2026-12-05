@@ -20,9 +20,7 @@ Invoke **`/rgx-new`** in that folder. You can paste this prompt.
 
 > Build a web reading list for my own use. I want to add an article with a title and link, mark it as read, and keep the list after refreshing. Store it in my browser. Use plain language and suggest sensible defaults. Create the app as `reading-list` under my `projects` folder.
 
-Follow with **`/rgx-spec`** to draft the scope. Check that the draft describes required fields, what happens on refresh, and how the app should handle unavailable or invalid saved data. You should now have a `brief.md` and `spec.md` under `~/projects/.rigel/drafts/reading-list/`.
-
-![Example output from rigel status. The reading-list draft is ready for rgx-init, before final approval.](../assets/docs/draft-status.svg)
+Follow with **`/rgx-spec`** to draft the scope. Check that the draft describes required fields, what happens on refresh, and how the app should handle unavailable or invalid saved data. The brief and draft spec live under `~/projects/.rigel/drafts/reading-list/`. When the draft is ready, `rigel status` points to `/rgx-init`.
 
 ### 2. Set up the app and choose a design
 
