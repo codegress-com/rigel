@@ -186,10 +186,13 @@ def visual(root: Path, identifier: str, action: str, value: str | None, kit: Pat
     if action in {"render", "command"}:
         default = Path.home() / ".local/share/rigel-preview/node_modules/playwright"
         kit = kit or Path(os.environ.get("RIGEL_PLAYWRIGHT", str(default)))
-        command = shlex.join((str(ROOT / "bin/rigel"), "visual", identifier, "render", "--root", str(root.resolve()),
-                              "--playwright", str(kit.resolve())))
         if action == "command":
-            print(command)
+            runner = "rigel" if os.environ.get("RIGEL_NPM_LAUNCHER") else str(ROOT / "bin/rigel")
+            args = ("visual", identifier, "render", "--root", str(root.resolve()), "--playwright", str(kit.resolve()))
+            if os.name == "nt":
+                print(runner, " ".join("'" + arg.replace("'", "''") + "'" for arg in args))
+            else:
+                print(shlex.join((runner, *args)))
             return 0
         if not (kit / "package.json").is_file():
             raise ValueError("Install the isolated Playwright toolkit or pass its module path. Run rigel preview-guide.")

@@ -2,52 +2,55 @@
 
 [Home](../README.md) · [First app](user-guide.md#build-your-first-app) · [Troubleshooting](troubleshooting.md)
 
-Install the `rigel` runner and the `rgx-*` skills once. The runner goes in your terminal. The skills appear in your coding agent.
+## Quick setup
 
-## 1. Check what you need
-
-- **For Rigel** — Git, Python 3.11 or newer, Make available as `make`, and a local coding agent that loads skills and can run shell commands. These examples use a macOS or Linux shell.
-- **For the [first web app](user-guide.md#build-your-first-app)** — Node.js, pnpm, and OSV-Scanner. For mobile or desktop, use the toolchain in the corresponding [stack guide](../README.md#pick-a-starting-stack).
-- **For UI previews** — the Playwright toolkit and its Chromium browser. Install them before the UI step in the first app tutorial. [Set up the preview toolkit](#set-up-the-preview-toolkit).
-
-[Python downloads](https://www.python.org/downloads/) · [Git installation](https://git-scm.com/install/) · [Node.js downloads](https://nodejs.org/en/download) · [pnpm installation](https://pnpm.io/installation) · [OSV-Scanner installation](https://google.github.io/osv-scanner/installation/)
-
-## 2. Add the terminal command
+Install [Node.js 22 or newer](https://nodejs.org/en/download) with npm and [Python 3.11 or newer](https://www.python.org/downloads/). The same command works in the terminal on macOS and Linux and in PowerShell on Windows.
 
 ```sh
-git clone https://github.com/codegress-com/rigel.git "$HOME/rigel"
-export PATH="$HOME/rigel/bin:$PATH"
-
-rigel --help
-rigel doctor
-rigel profiles
+npx --yes @codegress/rigel@latest setup
 ```
 
-You should see command help, a tool report, and three profiles: `web/nextjs`, `mobile/expo`, and `desktop/tauri`. The app's own `make doctor` checks the requirements for its profile.
+This installs the `rigel` command globally with npm and adds the `rgx-*` skills to `~/.agents/skills` and `~/.claude/skills`. Use `--agent agents` or `--agent claude` to choose one. Use `--dry-run` to preview skill file changes before installing.
 
-To keep the command available in new terminals, add the `export PATH` line to `~/.zshrc` for zsh or `~/.bashrc` for interactive Bash. Keep the checkout in place so the runner can find its templates and stack guides.
+**Registry availability.** The npm commands require a published package. While the package is unpublished, use the [source checkout](#install-from-a-source-checkout).
 
-## 3. Connect your coding agent
+### Install with your package manager
 
-Run this command if your agent reads **`~/.agents/skills`**.
+Each command installs the same CLI. Run `rigel setup --skills-only` afterwards to add the skills.
+
+| Package manager | Command |
+| --- | --- |
+| npm | `npm install -g @codegress/rigel@latest` |
+| pnpm | `pnpm add -g @codegress/rigel@latest` |
+| Bun | `bun add -g @codegress/rigel@latest` |
+| Yarn Classic (1.x) | `yarn global add @codegress/rigel@latest` |
+
+### Check the installation
+
+Open a new terminal and run `rigel profiles`. You should see `web/nextjs`, `mobile/expo`, and `desktop/tauri`.
+
+| Agent skill directory | How to start |
+| --- | --- |
+| `~/.agents/skills` | Select `rgx-status` in the skill picker or type `$rgx-status` in agents that use dollar mentions. |
+| `~/.claude/skills` | In Claude Code, type `/rgx-status`. |
+
+For a different agent that loads `SKILL.md` files, run `rigel install-skills <directory>` with the directory it reads. Restart the agent before opening a new session. Run `rigel profiles` from its terminal to confirm it can see the command.
+
+### Before you build an app
+
+Install [Git](https://git-scm.com/install/) and Make so Rigel can run the app's checks. For the shared Make workflow on Windows, use WSL with the project and its tooling in the same environment. Follow the [stack guide](../README.md#pick-a-starting-stack) for the build tools your app needs. The first web app also uses [pnpm](https://pnpm.io/installation) and [OSV-Scanner](https://google.github.io/osv-scanner/installation/).
+
+## Install from a source checkout
+
+With Git, Node.js, npm, and Python installed, run the following in a terminal:
 
 ```sh
-rigel install-skills "$HOME/.agents/skills"
+git clone https://github.com/codegress-com/rigel.git
+cd rigel
+node bin/rigel.cjs setup
 ```
 
-Select `rgx-status` in its picker or type `$rgx-status` if it uses dollar mentions.
-
-For **Claude Code**, install into its skills directory.
-
-```sh
-rigel install-skills "$HOME/.claude/skills"
-```
-
-Type `/rgx-status` in chat.
-
-For another compatible agent, pass its skills directory to `rigel install-skills` and use its invocation syntax. The installer reports `Installed 13 skills`. Start a fresh local agent session in an empty workspace and invoke `rgx-status`. The response should indicate there is no Rigel project state.
-
-Check that the agent's terminal can also run `rigel profiles`. If it cannot see your shell's PATH, use the absolute path to the checkout's `bin/rigel`. For example, tell the agent “Use the Rigel runner at `/Users/me/rigel/bin/rigel` for this session,” replacing the path with yours. [Installation fixes](troubleshooting.md#installation).
+The installer packages the checkout and installs that version globally. If you prefer to run directly from source on macOS or Linux, add the checkout's `bin` directory to PATH and use `rigel install-skills <directory>`.
 
 ## Set up the preview toolkit
 
@@ -65,10 +68,8 @@ The agent can use this Playwright module when rendering `rgx-ui` previews. [Prev
 
 ## Update Rigel
 
-```sh
-git -C "$HOME/rigel" pull --ff-only
-```
+Run the same setup command you used to install Rigel. If you used another package manager, update the package with it and run `rigel setup --skills-only`. For a source checkout, run `git pull --ff-only` in the checkout before repeating setup.
 
-Preview the update by adding `--dry-run` to the original `rigel install-skills` command. Run it again without the flag to update known Rigel versions. The installer backs up replaced skills and stops before overwriting local edits. Move any edited skill to a separate backup or choose another destination. Reopen the agent after updating.
+The skill installer backs up the old versions it replaces and preserves locally edited skills. If a local edit prevents an update, back it up separately before rerunning setup. Reopen the agent after updating.
 
 [Build your first app](user-guide.md#build-your-first-app) · [Adopt an existing app](user-guide.md#adopt-an-existing-app)

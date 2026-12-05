@@ -4,7 +4,7 @@
 
 ## Installation
 
-- **Terminal says `rigel: command not found`.** Try `"$HOME/rigel/bin/rigel" --help`. If it works, add `"$HOME/rigel/bin"` to PATH. If only the agent has this problem, give it the absolute executable path.
+- **The terminal cannot find `rigel`.** Open a new terminal and check that your package manager’s global bin directory is on PATH. With npm, run `npm prefix -g`. On macOS and Linux the executable lives in the `bin` subdirectory of that prefix. On Windows the command shim lives in the prefix itself. For a direct source checkout, use its `bin/rigel` executable on macOS and Linux.
 - **The runner requires a newer Python.** Install Python 3.11 or newer. Point `RIGEL_PYTHON` to an absolute path when the interpreter is outside PATH. For an app's Makefile, use `make PYTHON=/absolute/path/to/python doctor`.
 - **The clone reports access denied.** Check the clone URL and the GitHub account used by Git.
 - **The agent cannot find an `rgx-*` skill.** Confirm the installer copied it into the directory the agent reads. Open a fresh local session and use its picker or supported mention syntax.
