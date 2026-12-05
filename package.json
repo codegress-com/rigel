@@ -1,0 +1,33 @@
+{
+  "name": "@codegress/rigel",
+  "version": "0.1.0",
+  "description": "A specification-driven workflow for building apps with coding agents.",
+  "license": "MIT",
+  "repository": "github:codegress-com/rigel",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "rigel": "bin/rigel.cjs"
+  },
+  "files": [
+    "bin",
+    "rigel/**/*.py",
+    "scripts/render-preview.cjs",
+    "scripts/check-browser-storage.cjs",
+    "scripts/test-reporter.mjs",
+    "stacks",
+    "templates",
+    "skills",
+    "policies",
+    "assets",
+    "docs",
+    "pyproject.toml"
+  ],
+  "scripts": {
+    "test:package": "node scripts/test-npm-install.cjs"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
