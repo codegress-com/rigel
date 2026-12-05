@@ -12,9 +12,10 @@ import subprocess
 import tempfile
 
 from .change import approved_fingerprint, one_change
+from .evidence import SCAN_NAMES, TEST_NAME, checked_artifacts
 
 COMMAND = ("make", "verify")
-SCAN_OUTPUTS = ("cve.json", "licenses.json")
+SCAN_OUTPUTS = (*SCAN_NAMES, TEST_NAME)
 # Workflow records and generated reports can be written without changing the app.
 SOURCE_SCOPE = (
     ".",
@@ -108,7 +109,14 @@ def run_verification(root: Path, identifier: str) -> int:
         except ValueError:
             unchanged = False
         exit_code = result.returncode
-        passed = exit_code == 0 and unchanged
+        problems = None
+        if exit_code == 0 and unchanged:
+            try:
+                checked_artifacts(root, config, report.parent)
+            except (OSError, ValueError, KeyError, TypeError) as error:
+                problems = str(error)
+                print(problems)
+        passed = exit_code == 0 and unchanged and problems is None
         write_report(report, {
             "schema": 1,
             "change": identifier,
@@ -118,6 +126,7 @@ def run_verification(root: Path, identifier: str) -> int:
             "exit_code": exit_code,
             "passed": passed,
             "source_unchanged": unchanged,
+            "evidence_error": problems,
             "log_sha256": digest_file(log),
             "dependency_policy": {
                 "lockfiles": config.get("lockfiles", []),
@@ -125,8 +134,9 @@ def run_verification(root: Path, identifier: str) -> int:
             },
             "scan_sha256": {
                 name: digest_file(report.parent / name)
-                for name in SCAN_OUTPUTS if (report.parent / name).is_file()
+                for name in SCAN_NAMES if (report.parent / name).is_file()
             },
+            "test_sha256": digest_file(report.parent / TEST_NAME) if (report.parent / TEST_NAME).is_file() else None,
             "recorded_at": datetime.now(timezone.utc).isoformat(),
         })
         print(f"Verification {'passed' if passed else 'failed'}: {report.relative_to(root)}")
@@ -149,18 +159,25 @@ def verification_snapshot(root: Path, identifier: str) -> tuple[dict, bytes]:
     if not isinstance(data, dict) or data.get("schema") != 1 or data.get("change") != identifier or data.get("command") != list(COMMAND):
         raise ValueError("The verification record is invalid. Run verification again.")
     if data.get("passed") is not True or data.get("exit_code") != 0 or data.get("source_unchanged") is not True:
-        raise ValueError("The last verification did not pass. Review the Makefile output.")
+        raise ValueError(data.get("evidence_error") or "The last verification did not pass. Review the Makefile output.")
     if data.get("commit") != revision(root) or data.get("approved_spec_sha256") != approved_fingerprint(change):
         raise ValueError("Verification is stale for this revision or specification. Run verification again.")
     if not log.is_file() or data.get("log_sha256") != digest_file(log):
         raise ValueError("The recorded Makefile output is missing or changed. Run verification again.")
     scans = data.get("scan_sha256", {})
-    if not isinstance(scans, dict) or not scans.keys() <= set(SCAN_OUTPUTS):
+    if not isinstance(scans, dict) or not scans.keys() <= set(SCAN_NAMES):
         raise ValueError("The recorded scan inventory is invalid. Run verification again.")
-    for name, digest in scans.items():
+    config = json.loads((root / ".rigel/project.json").read_text(encoding="utf-8"))
+    required = checked_artifacts(root, config, report.parent, quiet=True)
+    bound = {**scans}
+    if data.get("test_sha256") is not None:
+        bound[TEST_NAME] = data["test_sha256"]
+    if not set(required) <= bound.keys():
+        raise ValueError("Required scan or test evidence was not bound to this run.")
+    for name, digest in bound.items():
         path = report.parent / name
         if not path.is_file() or digest_file(path) != digest:
-            raise ValueError(f"The recorded scan output changed: {name}. Run verification again.")
+            raise ValueError(f"The recorded evidence changed: {name}. Run verification again.")
     if lock.exists() or report.read_bytes() != recorded:
         raise ValueError("The verification run changed. Check again after it completes.")
     return data, recorded

@@ -1,10 +1,11 @@
 """Manage change directories and approved specification inputs."""
 
 import hashlib
+import re
 from pathlib import Path
 
 from .artifacts import NAME, completed_text, copy_template, state_path
-from .visual import require_visual_decision
+from .visual import require_visual_decision, visual_state
 
 
 def one_change(root: Path, identifier: str) -> Path:
@@ -43,7 +44,7 @@ def fingerprint(path: Path) -> str:
     return checksum.hexdigest()
 
 
-def approval(root: Path, identifier: str, approved_digest: str | None, check: bool) -> int:
+def approval(root: Path, identifier: str, approved_digest: str | None, check: bool, links: bool = False) -> int:
     path = one_change(root, identifier)
     if not state_path(root, "project.json").is_file():
         raise ValueError("Initialize or adopt the project before final approval.")
@@ -57,6 +58,11 @@ def approval(root: Path, identifier: str, approved_digest: str | None, check: bo
     if approved_digest is None:
         presented.write_text(digest + "\n", encoding="utf-8")
         print(digest)
+        if links:
+            print(f"Specification: {path / 'spec.md'}")
+            decision = visual_state(path)
+            if decision.get("mode") == "selected":
+                print(f"Selected preview: {path / 'ui' / decision['value']}")
     else:
         if not presented.is_file() or presented.read_text(encoding="utf-8").strip() != approved_digest or approved_digest != digest:
             raise ValueError("The reviewed inputs changed or were never presented. Show the current version to the user.")
@@ -66,7 +72,12 @@ def approval(root: Path, identifier: str, approved_digest: str | None, check: bo
 
 
 def validate_proposal(path: Path) -> None:
-    completed_text(path / "spec.md")
+    content = completed_text(path / "spec.md")
+    if visual_state(path).get("mode") == "selected":
+        stale = re.search(r"\b(no visual reference has been selected|visual direction (is |remains )?pending)\b", content, re.I)
+        commands = re.findall(r"/rgx-ui[ \t]+([a-z][a-z0-9-]+)", content)
+        if stale or any(identifier != path.name for identifier in commands):
+            raise ValueError("Remove the draft visual decision or old draft ID from spec.md before presentation.")
     if (path / "ui.md").exists():
         completed_text(path / "ui.md")
     require_visual_decision(path)

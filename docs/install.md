@@ -69,6 +69,6 @@ The agent can use this Playwright module when rendering `rgx-ui` previews. [Prev
 git -C "$HOME/rigel" pull --ff-only
 ```
 
-Repeat the original `rigel install-skills` command. If the installer reports a differing skill, move the named folder to a backup directory outside the skills directory and retry. Repeat for any other differing folders and reopen your agent. The backups preserve local edits for comparison.
+Preview the update by adding `--dry-run` to the original `rigel install-skills` command. Run it again without the flag to update known Rigel versions. The installer backs up replaced skills and stops before overwriting local edits. Move any edited skill to a separate backup or choose another destination. Reopen the agent after updating.
 
 [Build your first app](user-guide.md#build-your-first-app) · [Adopt an existing app](user-guide.md#adopt-an-existing-app)

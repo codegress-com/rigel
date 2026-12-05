@@ -62,6 +62,7 @@ def configure(root: Path, config: dict, guidance: str, adopted: bool, display_na
     state.mkdir()
     write_new(state / "project.json", json.dumps(config, indent=2) + "\n")
     write_new(state / "tools" / "project.py", (ROOT / "rigel" / "project_runner.py").read_text(encoding="utf-8"))
+    write_new(state / "tools" / "test-reporter.cjs", (ROOT / "scripts" / "test-reporter.cjs").read_text(encoding="utf-8"))
     write_new(state / "engineering.md", (ROOT / "policies" / "engineering.md").read_text(encoding="utf-8"))
     profile_root = ROOT / "stacks" / config["profile"]
     if (profile_root / "guide.md").is_file():
@@ -183,9 +184,18 @@ def create(dest: Path, profile: dict, draft_id: str | None = None) -> None:
             "lockfiles": profile["lockfiles"],
             "commands": profile["commands"],
             "allowed_licenses": LICENSES,
+            **({"test_patterns": ["src-tauri/tests/*.rs"]} if profile["id"] == "desktop/tauri" else {}),
         }
         profile_root = ROOT / "stacks" / profile["id"]
         apply_scaffold_files(generated, profile_root, profile)
+        package_file = generated / "package.json"
+        if package_file.is_file():
+            if package_file.is_symlink():
+                raise ValueError("The package configuration must remain inside the project.")
+            package = json.loads(package_file.read_text(encoding="utf-8"))
+            if "test" not in package.setdefault("scripts", {}):
+                package["scripts"]["test"] = "node --test"
+                package_file.write_text(json.dumps(package, indent=2) + "\n", encoding="utf-8")
         guidance = (profile_root / "AGENTS.md").read_text(encoding="utf-8")
         display_name = next((line.removeprefix("Display name:").strip()
                              for line in inputs.get("brief.md", "").splitlines()

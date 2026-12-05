@@ -2,9 +2,13 @@
 
 import hashlib
 import json
+import os
+import re
+import shlex
 from pathlib import Path
 import struct
 import subprocess
+from urllib.parse import urlparse
 
 from .artifacts import completed_text, state_path
 from .catalog import ROOT
@@ -31,31 +35,77 @@ def preview_hashes(ui: Path) -> dict:
     }
 
 
+def visual_impact(specification: str) -> str | None:
+    values = re.findall(r"^Visual impact:[ \t]*(required|none)\b", specification, re.M | re.I)
+    fields = re.findall(r"^Visual impact:", specification, re.M | re.I)
+    if len(fields) != len(values) or len(values) > 1:
+        raise ValueError("Record one Visual impact field with required or none.")
+    return values[0].lower() if values else None
+
+
 def preview_plan(change: Path) -> dict:
     ui = change / "ui"
     plan = json.loads(preview_file(ui, "preview-plan.json").read_text(encoding="utf-8"))
+    if not isinstance(plan, dict):
+        raise ValueError("preview-plan.json must be an object. Run rigel preview-guide.")
+    for key, expected in {"options": list, "stylesheet": str, "references": list,
+                          "baseline": list, "journey": list, "primary": dict}.items():
+        if not isinstance(plan.get(key), expected) or not plan[key]:
+            raise ValueError(f"preview-plan.json field '{key}' requires a nonempty {expected.__name__}.")
     options = plan["options"]
     count = 3 if visual_state(change).get("kind") == "first" else 1
+    if not all(isinstance(option, str) and option.endswith(".html") for option in options):
+        raise ValueError("preview-plan.json options must contain HTML path strings.")
     if len(options) != count or len(set(options)) != count:
         raise ValueError(f"This change requires {count} distinct visual option(s).")
     for option in options:
-        if not option.endswith(".html"):
-            raise ValueError("Preview options must be HTML files.")
         preview_file(ui, option)
     preview_file(ui, plan["stylesheet"])
     references = plan["references"]
-    if not 3 <= len(references) <= 5 or any(
-        not item["url"].startswith("https://") or not all(item[key].strip() for key in ("adopt", "avoid", "observed"))
-        for item in references
-    ) or len({item["url"] for item in references}) != len(references):
-        raise ValueError("Record three to five distinct benchmarks with an adopt and avoid decision.")
-    if not all(plan[key] for key in ("baseline", "journey")):
-        raise ValueError("Supply shared baseline assertions and a clickable journey.")
-    steps = plan["journey"]
-    if not any(step["action"] in ("click", "fill", "select") for step in steps[:-1]) or steps[-1]["action"] not in (
-        "text", "count", "visible", "hidden"
-    ):
-        raise ValueError("The journey needs an interaction and an observable outcome.")
+    if not 3 <= len(references) <= 5:
+        raise ValueError("preview-plan.json requires three to five references.")
+    urls, captures = set(), set()
+    for index, item in enumerate(references, 1):
+        keys = ("url", "observed", "adopt", "avoid", "capture")
+        if not isinstance(item, dict) or not all(isinstance(item.get(key), str) and item[key].strip() for key in keys):
+            raise ValueError(f"Reference {index} requires {', '.join(keys)}.")
+        url = urlparse(item["url"])
+        if url.scheme != "https" or not url.hostname or (
+            url.hostname in {"localhost", "example.com", "example.org", "example.net"}
+            or url.hostname.endswith((".invalid", ".example", ".test", ".localhost", ".local"))
+        ):
+            raise ValueError(f"Reference {index} requires a public HTTPS URL.")
+        capture = preview_file(ui, item["capture"]).read_bytes()
+        if not capture.startswith(b"\x89PNG\r\n\x1a\n") or len(capture) < 100:
+            raise ValueError(f"Reference {index} capture must be a benchmark PNG.")
+        urls.add(item["url"])
+        captures.add(hashlib.sha256(capture).hexdigest())
+    if min(len(urls), len(captures)) != len(references):
+        raise ValueError("Benchmark URLs and captures must be distinct.")
+    assertions = {"text", "count", "visible_count", "visible", "hidden"}
+    actions = {"click", "fill", "select"}
+    for key in ("baseline", "journey"):
+        for index, step in enumerate(plan[key], 1):
+            if not isinstance(step, dict) or not isinstance(step.get("selector"), str) or not step["selector"].strip():
+                raise ValueError(f"{key} step {index} needs a CSS selector.")
+            action = step.get("action")
+            allowed = assertions if key == "baseline" else assertions | actions
+            if not isinstance(action, str) or action not in allowed:
+                raise ValueError(f"{key} step {index} has an unsupported action.")
+            if action in {"count", "visible_count"} and (type(step.get("value")) is not int or step["value"] < 0):
+                raise ValueError(f"{key} step {index} needs a nonnegative integer value.")
+            if action in {"text", "fill", "select"} and not isinstance(step.get("value"), str):
+                raise ValueError(f"{key} step {index} needs a string value.")
+    if not any(step["action"] in {"visible", "text"} or (step["action"] == "visible_count" and step["value"] > 0)
+               for step in plan["baseline"]):
+        raise ValueError("Baseline must establish visible task-essential content.")
+    if not any(step["action"] in actions for step in plan["journey"]):
+        raise ValueError("The journey needs a click, fill or selection.")
+    primary = plan["primary"]
+    if not all(isinstance(primary.get(key), str) and primary[key].strip() for key in ("selector", "before", "after")):
+        raise ValueError("primary requires selector, before and after text.")
+    if primary["before"] == primary["after"]:
+        raise ValueError("The primary record must have different before and after text.")
     return plan
 
 
@@ -73,6 +123,11 @@ def check_preview(change: Path) -> dict:
     }
     if record["captures"].keys() != expected.keys():
         raise ValueError("Both desktop and mobile captures are required for every option.")
+    for size in ("desktop", "mobile"):
+        originals = {record["captures"][f"rendered/option-{index}-{size}.png"]
+                     for index in range(1, len(plan["options"]) + 1)}
+        if len(originals) != len(plan["options"]):
+            raise ValueError(f"Visual options contain identical {size} renders.")
     for name, viewport in expected.items():
         png = preview_file(ui, name).read_bytes()
         if png[:16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR" or len(png) < 24 or struct.unpack(
@@ -86,9 +141,14 @@ def check_preview(change: Path) -> dict:
 
 def require_visual_decision(change: Path) -> None:
     state = visual_state(change)
-    if not state:
-        return  # Existing proposals keep their original approval contract.
+    impact = visual_impact(completed_text(change / "spec.md"))
+    if not state and impact != "required":
+        return
     mode = state.get("mode")
+    if mode == "none" and impact == "required":
+        raise ValueError("Visual impact is required. Select a verified preview or record explicit deferral.")
+    if impact == "none" and mode in {"selected", "deferred"}:
+        raise ValueError("The recorded preview contradicts Visual impact: none.")
     if mode == "none":
         return
     if mode == "deferred" and state.get("value", "").strip():
@@ -97,13 +157,21 @@ def require_visual_decision(change: Path) -> None:
         content = completed_text(change / "ui.md")
         if "Visual review: pass" not in content.splitlines():
             raise ValueError("Record an independent visual review in ui.md before approval.")
-        if state["value"] in check_preview(change)["options"]:
+        plan = check_preview(change)
+        receipt = hashlib.sha256(preview_file(change / "ui", "rendered/receipt.json").read_bytes()).hexdigest()
+        if f"Visual receipt: {receipt}" not in content.splitlines():
+            raise ValueError("The visual review must identify the current receipt. Run rigel visual <id> links.")
+        if not any(line.startswith("Visual reviewer: ") and line.partition(":")[2].strip() for line in content.splitlines()):
+            raise ValueError("Record the independent Visual reviewer in ui.md.")
+        if state["value"] in plan["options"]:
             return
     raise ValueError("A visual decision is pending. Run /rgx-ui before final approval.")
 
 
 def visual(root: Path, identifier: str, action: str, value: str | None, kit: Path | None, kind: str | None) -> int:
     change = state_path(root, "changes", identifier)
+    if not state_path(root, "project.json").is_file():
+        raise ValueError("Initialize the draft with /rgx-init before opening /rgx-ui.")
     if not (change / "spec.md").is_file():
         raise ValueError("Open the change first.")
     ui = change / "ui"
@@ -112,10 +180,19 @@ def visual(root: Path, identifier: str, action: str, value: str | None, kit: Pat
     if action == "links":
         for option in check_preview(change)["options"]:
             print(preview_file(ui, option))
+        receipt_hash = hashlib.sha256(preview_file(ui, "rendered/receipt.json").read_bytes()).hexdigest()
+        print(f"Visual receipt: {receipt_hash}")
         return 0
-    if action == "render":
-        if kit is None or not kit.is_dir():
-            raise ValueError("Pass --playwright with the directory containing the Playwright module.")
+    if action in {"render", "command"}:
+        default = Path.home() / ".local/share/rigel-preview/node_modules/playwright"
+        kit = kit or Path(os.environ.get("RIGEL_PLAYWRIGHT", str(default)))
+        command = shlex.join((str(ROOT / "bin/rigel"), "visual", identifier, "render", "--root", str(root.resolve()),
+                              "--playwright", str(kit.resolve())))
+        if action == "command":
+            print(command)
+            return 0
+        if not (kit / "package.json").is_file():
+            raise ValueError("Install the isolated Playwright toolkit or pass its module path. Run rigel preview-guide.")
         plan = preview_plan(change)
         inputs = preview_hashes(ui)
         rendered = ui / "rendered"
@@ -130,6 +207,8 @@ def visual(root: Path, identifier: str, action: str, value: str | None, kit: Pat
             subprocess.run(["node", str(ROOT / "scripts" / "render-preview.cjs"), str(ui), str(kit.resolve())],
                            check=True, timeout=180)
         except subprocess.SubprocessError as error:
+            if isinstance(error, subprocess.CalledProcessError) and error.returncode == 3:
+                raise ValueError(f"Chromium could not launch. See the browser error. In a trusted local terminal run:\n{command}") from error
             raise ValueError("Preview rendering failed. See the browser output and rerun after fixing it.") from error
         if inputs != preview_hashes(ui):
             raise ValueError("Preview inputs changed during rendering.")
@@ -139,7 +218,11 @@ def visual(root: Path, identifier: str, action: str, value: str | None, kit: Pat
                            encoding="utf-8")
         check_preview(change)
         print(f"Verified captures: {rendered}")
+        print(f"Visual receipt: {hashlib.sha256(receipt.read_bytes()).hexdigest()}")
         return 0
+    impact = visual_impact(completed_text(change / "spec.md"))
+    if (action == "none" and impact == "required") or (action in {"selected", "deferred"} and impact == "none"):
+        raise ValueError(f"Visual decision '{action}' contradicts the specification's Visual impact.")
     if action == "selected" and value not in check_preview(change)["options"]:
         raise ValueError("Select an option listed in the verified preview plan.")
     if action == "deferred" and not (value or "").strip():

@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 
 
 PACKAGE_LOCKS = {
@@ -27,7 +29,7 @@ def execute(root: Path, argv: list[str] | tuple[str, ...]) -> int:
 
 
 def doctor(config: dict) -> int:
-    requirements = sorted({"git", "make", "osv-scanner", *config["requirements"]})
+    requirements = sorted({"git", "make", *config["requirements"], *([] if config.get("dependency_free") else ["osv-scanner"])})
     missing = [command for command in requirements if shutil.which(command) is None]
     for command in requirements:
         print(f"{'missing' if command in missing else 'ready'}: {command}")
@@ -61,8 +63,31 @@ def report_sources(root: Path, config: dict) -> set[Path]:
         if not path.is_relative_to(root) or not path.is_file():
             raise ValueError(f"Required dependency inventory is missing or outside the project: {entry}")
         sources.add(path)
-    if not sources:
-        raise ValueError("No supported dependency inventory is configured. Record the coverage gap.")
+    reason = config.get("dependency_free")
+    if reason is not None:
+        if sources or not isinstance(reason, str) or not reason.strip():
+            raise ValueError("dependency_free must give an explicit rationale and cannot coexist with inventories.")
+        if any((root / name).is_file() for name in (*PACKAGE_LOCKS, "Cargo.lock", "src-tauri/Cargo.lock", "poetry.lock", "uv.lock")):
+            raise ValueError("A dependency inventory exists. Configure its coverage instead of declaring dependency_free.")
+        for name in ("requirements.txt", "requirements-dev.txt"):
+            file = root / name
+            if file.is_file() and any(line.strip() and not line.lstrip().startswith("#") for line in file.read_text().splitlines()):
+                raise ValueError(f"{name} declares dependencies. Configure its inventory.")
+        for name in ("Cargo.toml", "src-tauri/Cargo.toml", "pyproject.toml"):
+            file = root / name
+            if file.is_file():
+                document = tomllib.loads(file.read_text())
+                sections = [document, document.get("project", {}), document.get("workspace", {}), *document.get("target", {}).values()]
+                if any(section.get(key) for section in sections for key in
+                       ("dependencies", "dev-dependencies", "build-dependencies", "optional-dependencies")):
+                    raise ValueError(f"{name} declares dependencies. Configure its inventory.")
+        if (root / "package.json").is_file():
+            package = json.loads((root / "package.json").read_text(encoding="utf-8"))
+            if any(package.get(key) for key in ("dependencies", "devDependencies", "optionalDependencies", "peerDependencies")):
+                raise ValueError("package.json declares dependencies. Configure its lockfile.")
+    elif not sources:
+        raise ValueError("No supported dependency inventory is configured. Configure an inventory or document dependency_free.")
+
     return sources
 
 
@@ -77,6 +102,9 @@ def scan(root: Path, config: dict, mode: str) -> int:
         raise ValueError("The report path must be a regular file.")
     report.unlink(missing_ok=True)
     sources = report_sources(root, config)
+    if not sources:
+        print(f"No third-party dependencies declared: {config['dependency_free']}")
+        return 0
     with tempfile.TemporaryDirectory(prefix="rigel-scan-") as directory:
         policy = Path(directory) / "osv-scanner.toml"
         policy.write_text("# Scan defaults are controlled by Rigel.\n", encoding="utf-8")
@@ -106,6 +134,14 @@ def scan(root: Path, config: dict, mode: str) -> int:
     report.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(f"Scanner report: {report.relative_to(root)} (exit {process.returncode})")
     results = result.get("results", [])
+    if mode == "cve":
+        for item in results:
+            source = item.get("source", {}).get("path", "unknown inventory")
+            for record in item.get("packages", []):
+                if record.get("vulnerabilities"):
+                    package = record["package"]
+                    ids = ", ".join(entry["id"] for entry in record["vulnerabilities"])
+                    print(f"{source}: {package['name']}@{package['version']} ({ids})")
     if mode == "licenses":
         for item in results:
             source = item.get("source", {}).get("path", "unknown inventory")
@@ -153,6 +189,16 @@ def run_task(root: Path, task: str) -> int:
         raise ValueError(f"Configure the {task} command in .rigel/project.json before verification.")
     if not isinstance(command, list) or not all(isinstance(part, str) and part for part in command):
         raise ValueError(f"Invalid argument list for task: {task}")
+    if (task == "test" and os.environ.get("RIGEL_SCAN_REPORT_DIR")
+            and command[-2:] == ["run", "test"] and (root / "package.json").is_file()):
+        script = json.loads((root / "package.json").read_text(encoding="utf-8")).get("scripts", {}).get("test", "")
+        args = shlex.split(script)
+        reporter = root / ".rigel/tools/test-reporter.cjs"
+        if args[:2] == ["node", "--test"] and reporter.is_file() and all(
+            part.endswith((".js", ".cjs", ".mjs", ".ts", ".cts", ".mts")) and not part.startswith("-")
+            and not any(token in part for token in ("*", "?", "[", "$")) for part in args[2:]
+        ):
+            return execute(root, ("node", "--test", f"--test-reporter={reporter}", *args[2:]))
     return execute(root, command)
 
 

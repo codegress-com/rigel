@@ -10,15 +10,18 @@ import subprocess
 import sys
 import tomllib
 
-from .artifacts import CHANGE_FILES, NAME, completed_text, prepare
+from .artifacts import CHANGE_FILES, NAME, prepare, template_text
 from .catalog import ROOT, catalog
 from .change import add_change, approval
 from .progress import STATES, progress, task_progress
 from .readiness import readiness, readiness_status
 from .visual import visual
-from .project import adopt, create, write_new
-from .verification import check_verification, git, run_verification
-from .workflow import STAGES, baseline, checkpoint, next_action
+from .project import adopt, create
+from .context import draft_action, print_context, source_recovery
+from .skills_install import install_skills
+from .storage import run_storage
+from .verification import check_verification, git, revision, run_verification
+from .workflow import STAGES, baseline, checkpoint, next_action, present_acceptance
 
 
 def doctor() -> int:
@@ -52,12 +55,7 @@ def status(root: Path) -> int:
         drafts = state / "drafts"
         for path in sorted(drafts.iterdir()) if drafts.is_dir() else ():
             if path.is_dir() and (path / "brief.md").is_file():
-                try:
-                    completed_text(path / "spec.md")
-                    action = "/rgx-init"
-                except ValueError:
-                    action = "/rgx-spec"
-                print(f"Draft {path.name}: {action} (before final approval)")
+                print(f"Draft {path.name}: {draft_action(path)} (before final approval)")
         return 0
     print(f"Project: {root.resolve()}")
     print(f"Profile: {json.loads(config.read_text(encoding='utf-8'))['profile']}")
@@ -84,20 +82,6 @@ def status(root: Path) -> int:
             ))
     if not changes:
         print("No proposed changes.")
-    return 0
-
-
-def install_skills(destination: Path) -> int:
-    entries = sorted((ROOT / "skills").glob("*/SKILL.md"))
-    for source in entries:
-        target = destination / source.parent.name / "SKILL.md"
-        if target.is_symlink() or target.parent.is_symlink():
-            raise ValueError(f"Skill path uses a symlink: {target}")
-        if target.exists() and target.read_bytes() != source.read_bytes():
-            raise ValueError(f"An existing skill differs: {target}")
-    for source in entries:
-        write_new(destination / source.parent.name / "SKILL.md", source.read_text(encoding="utf-8"))
-    print(f"Installed {len(entries)} skills in {destination.resolve()}")
     return 0
 
 
@@ -155,28 +139,48 @@ def parser() -> argparse.ArgumentParser:
     approve = commands.add_parser("approval", help="Inspect or record approved specification inputs")
     approve.add_argument("id")
     approve.add_argument("--root", type=Path, default=Path.cwd())
+    approve.add_argument("--links", action="store_true")
     options = approve.add_mutually_exclusive_group()
     options.add_argument("--record", metavar="REVIEWED_DIGEST")
     options.add_argument("--check", action="store_true")
     ready = commands.add_parser("readiness", help="Check all configured dependency inventories against project policy")
     ready.add_argument("--root", type=Path, default=Path.cwd())
+    ready.add_argument("--check", action="store_true", help="Check freshness without running the scanners")
+    commands.add_parser("preview-guide", help="Show the local browser preview contract")
+    for action in ("context", "present-acceptance", "source-recovery"):
+        command = commands.add_parser(action)
+        command.add_argument("--root", type=Path, default=Path.cwd())
+        if action == "context":
+            command.add_argument("phase", choices=(*CHANGE_FILES, "init"))
+            command.add_argument("id", nargs="?")
+        elif action == "present-acceptance":
+            command.add_argument("id")
+        else:
+            command.add_argument("paths", nargs="+")
     task = commands.add_parser("progress", help="Read or update progress without editing the plan")
     task.add_argument("id")
     task.add_argument("--root", type=Path, default=Path.cwd())
     task.add_argument("--set", nargs=2, metavar=("TASK", "STATE"))
     view = commands.add_parser("visual", help="Render, link, or record the visual decision")
     view.add_argument("id")
-    view.add_argument("action", choices=("pending", "none", "deferred", "selected", "render", "links"))
+    view.add_argument("action", choices=("pending", "none", "deferred", "selected", "render", "links", "command"))
     view.add_argument("value", nargs="?")
     view.add_argument("--root", type=Path, default=Path.cwd())
     view.add_argument("--kind", choices=("first", "scoped"))
     view.add_argument("--playwright", type=Path)
+    storage = commands.add_parser("storage-check", help="Run the browser-local persistence contract")
+    storage.add_argument("id")
+    storage.add_argument("url")
+    storage.add_argument("adapter", type=Path)
+    storage.add_argument("--root", type=Path, default=Path.cwd())
+    storage.add_argument("--playwright", type=Path)
     verify = commands.add_parser("verify", help="Run or check verification for an approved change")
     verify.add_argument("id")
     verify.add_argument("--root", type=Path, default=Path.cwd())
     verify.add_argument("--check", action="store_true")
     install = commands.add_parser("install-skills", help="Copy skills into an agent's skill directory")
     install.add_argument("destination", type=Path)
+    install.add_argument("--dry-run", action="store_true")
     return args
 
 
@@ -203,23 +207,36 @@ def run(args: argparse.Namespace) -> int:
         case "change":
             return add_change(args.root, args.id)
         case "prepare":
+            if args.kind == "verify":
+                revision(args.root.resolve())
             return prepare(args.root, args.kind, args.id)
         case "baseline":
             return baseline(args.root, args.record, args.check)
         case "checkpoint":
             return checkpoint(args.root, args.id, args.stage, args.record)
         case "approval":
-            return approval(args.root, args.id, args.record, args.check)
+            return approval(args.root, args.id, args.record, args.check, args.links)
         case "readiness":
-            return readiness(args.root)
+            return readiness(args.root, args.check)
+        case "context":
+            return print_context(args.root, args.phase, args.id)
+        case "present-acceptance":
+            return present_acceptance(args.root, args.id)
+        case "source-recovery":
+            return source_recovery(args.root, args.paths)
+        case "preview-guide":
+            print(template_text("ui", "preview-guide.md"), end="")
+            return 0
         case "progress":
             return progress(args.root, args.id, *(args.set or (None, None)))
         case "visual":
             return visual(args.root, args.id, args.action, args.value, args.playwright, args.kind)
+        case "storage-check":
+            return run_storage(args.root, args.id, args.url, args.adapter, args.playwright)
         case "verify":
             return check_verification(args.root, args.id) if args.check else run_verification(args.root, args.id)
         case "install-skills":
-            return install_skills(args.destination)
+            return install_skills(args.destination, args.dry_run)
         case "onboard":
             adopt(args.root)
             return 0
@@ -235,6 +252,16 @@ def run(args: argparse.Namespace) -> int:
                     raise ValueError("Supply a destination or a valid --draft slug with optional --parent.")
                 destination = (args.parent or Path.cwd()) / args.draft
             create(destination, profiles[args.profile], args.draft)
+            print(f"Project: {destination.resolve()}")
+            if args.draft:
+                print_context(destination, "spec", "initial-scope")
+                for host in (".agents", ".claude"):
+                    parent_skills = destination.parent / host / "skills"
+                    if (parent_skills / "rgx-spec/SKILL.md").is_file():
+                        import shlex
+                        print("For project-scoped skills in a fresh session: " + shlex.join(
+                            ("rigel", "install-skills", str((destination / host / "skills").resolve()))
+                        ))
             return 0
     raise ValueError(f"Unknown command: {args.command}")
 

@@ -16,4 +16,4 @@ Decision: pending
 
 <!-- Set Decision to pass only once required evidence is complete and no blocking finding is open. Use changes-requested or incomplete otherwise. -->
 
-Record the current `Revision: <full-commit-sha>` and `Approved specification: <approved_spec_sha256>` from the verification report.
+Record Revision, Approved specification and Verification receipt from `rigel context review <id>`. Add one Reviewer field.

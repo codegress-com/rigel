@@ -15,6 +15,8 @@ from rigel.progress import progress
 from rigel.visual import visual
 from rigel.project import adopt, apply_scaffold_files, create
 from rigel.workflow import next_action
+from rigel.context import print_context, source_recovery
+from rigel.artifacts import prepare
 from rigel.project_runner import read_config, report_sources, scan
 
 
@@ -151,6 +153,31 @@ class ProjectTests(unittest.TestCase):
         self.assertTrue(next_action(self.root, "add-export").startswith("/rgx-ui add-export"))
         (change / "spec.md").write_text("# Add export\n\nVisual impact: none\n")
         self.assertTrue(next_action(self.root, "add-export").startswith("/rgx-spec add-export"))
+
+    def test_draft_context_routes_a_wrong_ui_id_to_init(self):
+        prepare(self.root, "draft", "first-project")
+        draft = self.root / ".rigel/drafts/first-project"
+        (draft / "spec.md").write_text("# Draft\nVisual impact: required.\n")
+        from contextlib import redirect_stdout
+        from io import StringIO
+        out = StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(print_context(self.root, "ui", "initial-scope"), 1)
+        self.assertIn("Next: /rgx-init", out.getvalue())
+        with self.assertRaisesRegex(ValueError, "/rgx-init"):
+            prepare(self.root, "ui", "initial-scope")
+
+    def test_required_visual_impact_cannot_be_recorded_as_nonvisual(self):
+        (self.root / ".rigel").mkdir()
+        (self.root / ".rigel/project.json").write_text("{}")
+        add_change(self.root, "add-export")
+        one_change(self.root, "add-export").joinpath("spec.md").write_text("# Export\nVisual impact: required.\n")
+        with self.assertRaisesRegex(ValueError, "contradicts"):
+            visual(self.root, "add-export", "none", None, None, None)
+
+    def test_source_recovery_refuses_to_stage_the_entire_workspace(self):
+        with self.assertRaisesRegex(ValueError, "specific project-relative path"):
+            source_recovery(self.root, ["."])
 
     def test_progress_leaves_planned_tasks_unchanged(self):
         (self.root / ".rigel").mkdir()
