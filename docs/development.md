@@ -97,3 +97,20 @@ Validate with `rigel validate-catalog` and run `scripts/probe-profile.sh <platfo
 3. Open a pull request into `main`. Resolve review feedback and require the **verify** check to pass before squash-merging.
 
 Repository administrators manage protections for reviews, CI, and direct updates to `main`. Users request changes through [GitHub Issues](../CONTRIBUTING.md).
+
+## Publish to npm
+
+This process publishes `@codegress/rigel` to the public npm registry. The GitHub repository is private. Only files included in the npm archive are distributed.
+
+### First release
+
+1. Sign in with an npm account that can publish under `@codegress` and has two-factor authentication enabled. Run `npm login --registry https://registry.npmjs.org/` from the workstation.
+2. Check out the exact version on `main`. Run the repository checks and `npm pack --dry-run --ignore-scripts`. Review the archive contents before the first publication.
+3. Publish the initial version with `npm publish --access public --ignore-scripts`. This creates the package settings where you can configure a trusted publisher.
+4. In the npm package settings under **Trusted publishing**, add GitHub Actions. Use organization `codegress-com`, repository `rigel`, and workflow filename `publish-npm.yml`. Leave the environment field empty and allow direct publishing with `npm publish`.
+
+### Later releases
+
+Bump the version in the repository through a PR. Merge to `main`, then open **Actions → Publish npm package → Run workflow** and select `main`. With **publish** unchecked the workflow only runs verification and previews the publication. Check **publish** to publish the version after those checks pass. The workflow authenticates with npm through GitHub OIDC. Provenance attestations require a public source repository.
+
+[Trusted publishing on npm](https://docs.npmjs.com/trusted-publishers/)

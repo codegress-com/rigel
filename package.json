@@ -3,7 +3,10 @@
   "version": "0.1.0",
   "description": "A specification-driven workflow for building apps with coding agents.",
   "license": "MIT",
-  "repository": "github:codegress-com/rigel",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/codegress-com/rigel.git"
+  },
   "engines": {
     "node": ">=22"
   },

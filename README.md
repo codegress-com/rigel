@@ -4,7 +4,13 @@
 
 Rigel guides your coding agent from an app idea to reviewed source. You approve the scope before implementation and accept the result after verification and independent review.
 
-**[Get started with your AI assistant](docs/install.md#let-your-ai-assistant-set-up-rigel)** · [Install without npm](docs/install.md#install-without-npm)
+## Get started
+
+Paste this into your local AI coding assistant:
+
+> Help me install Rigel and use it to create an app. Check that I have Node.js 22 or newer and Python 3.11 or newer. Run `npx --yes @codegress/rigel@latest setup` once they are ready. If anything needs my attention, tell me the next step in plain language. After setup, help me open a new session and ask what I want my app to do.
+
+You can also run the setup command directly once the package is published. If you have access to the GitHub repository, the [installation guide](docs/install.md) also covers [installing without npm](docs/install.md#install-without-npm).
 
 - **New app.** Start with `rgx-new`. [Build your first app](docs/user-guide.md#build-your-first-app)
 - **Existing app.** Start with `rgx-onboard`. [Adopt a repository](docs/user-guide.md#adopt-an-existing-app)
