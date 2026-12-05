@@ -187,11 +187,11 @@ def visual(root: Path, identifier: str, action: str, value: str | None, kit: Pat
         default = Path.home() / ".local/share/rigel-preview/node_modules/playwright"
         kit = kit or Path(os.environ.get("RIGEL_PLAYWRIGHT", str(default)))
         if action == "command":
-            runner = "rigel" if os.environ.get("RIGEL_NPM_LAUNCHER") else str(ROOT / "bin/rigel")
             args = ("visual", identifier, "render", "--root", str(root.resolve()), "--playwright", str(kit.resolve()))
             if os.name == "nt":
-                print(runner, " ".join("'" + arg.replace("'", "''") + "'" for arg in args))
+                print("rigel.cmd", " ".join("'" + arg.replace("'", "''") + "'" for arg in args))
             else:
+                runner = "rigel" if os.environ.get("RIGEL_NPM_LAUNCHER") else str(ROOT / "bin/rigel")
                 print(shlex.join((runner, *args)))
             return 0
         if not (kit / "package.json").is_file():

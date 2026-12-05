@@ -4,7 +4,7 @@
 
 Rigel guides your coding agent from an app idea to reviewed source. You approve the scope before implementation and accept the result after verification and independent review.
 
-**[Install Rigel](docs/install.md)**
+**[Get started with your AI assistant](docs/install.md#let-your-ai-assistant-set-up-rigel)** · [Install without npm](docs/install.md#install-without-npm)
 
 - **New app.** Start with `rgx-new`. [Build your first app](docs/user-guide.md#build-your-first-app)
 - **Existing app.** Start with `rgx-onboard`. [Adopt a repository](docs/user-guide.md#adopt-an-existing-app)

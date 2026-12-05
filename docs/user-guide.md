@@ -10,11 +10,7 @@ Build a small browser reading list. At the end, you can add an article, mark it 
 
 ### 1. Describe the first version
 
-Create a folder for the tutorial and open it in your agent.
-
-```sh
-mkdir -p "$HOME/projects"
-```
+If this is your first session, [ask your assistant to set up Rigel](install.md#let-your-ai-assistant-set-up-rigel). In your file manager, create a folder called `projects` in your home folder and open it in your assistant. You can also ask the assistant to create the folder for you.
 
 Invoke **`/rgx-new`** in that folder. You can paste this prompt.
 
