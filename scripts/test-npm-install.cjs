@@ -21,7 +21,7 @@ function run(args, cwd = workspace, expected = 0) {
   const result = spawnSync(process.execPath, args, { cwd, env, encoding: "utf8" });
   if (result.error) throw result.error;
   assert.equal(result.status, expected, `${args.join(" ")}\n${result.stdout}\n${result.stderr}`);
-  return result.stdout + result.stderr;
+  return result;
 }
 
 try {
@@ -33,7 +33,7 @@ try {
   assert.equal(manifest.version, pythonVersion, "Keep the npm and Python versions aligned");
   const [{ filename, files }] = JSON.parse(run([
     npmCli, "pack", "--ignore-scripts", "--json", "--pack-destination", temp,
-  ], repo));
+  ], repo).stdout);
   for (const required of ["LICENSE", "bin/rigel.py", "docs/install.md", "scripts/render-preview.cjs"]) {
     assert.ok(files.some(({ path }) => path === required), `Missing ${required} from archive`);
   }
@@ -48,7 +48,7 @@ try {
   assert.ok(existsSync(claudeSkill));
   const commandShim = process.platform === "win32" ? join(prefix, "rigel.cmd") : join(prefix, "bin", "rigel");
   assert.ok(existsSync(commandShim));
-  const profiles = run([launcher, "profiles"]);
+  const profiles = run([launcher, "profiles"]).stdout;
   for (const profile of ["web/nextjs", "mobile/expo", "desktop/tauri"]) assert.ok(profiles.includes(profile));
   run([launcher, "prepare", "draft", "first-app", "--root", workspace]);
   assert.ok(existsSync(join(workspace, ".rigel", "drafts", "first-app", "brief.md")));
@@ -58,7 +58,8 @@ try {
   assert.ok(existsSync(join(singleAgent, ".claude", "skills", "rgx-status", "SKILL.md")));
   const custom = "\nLocal edit to preserve.\n";
   writeFileSync(claudeSkill, custom, { flag: "a" });
-  assert.match(run([launcher, "setup", "--skills-only", "--skills-root", skillsRoot], workspace, 2), /rgx-status/);
+  const blocked = run([launcher, "setup", "--skills-only", "--skills-root", skillsRoot], workspace, 2);
+  assert.match(blocked.stderr, /rgx-status/);
   assert.ok(readFileSync(claudeSkill, "utf8").endsWith(custom));
 
   console.log(`Verified npm package installation on ${process.platform}.`);
