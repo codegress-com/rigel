@@ -5,7 +5,7 @@ description: Render and compare UI directions for a draft specification before f
 
 # Select a user interface direction
 
-Use when explicitly invoked. Read the draft scope, brand notes, `.rigel/engineering.md`, and the stack guide. Pick the most consequential journey and the realistic synthetic records, messages, and failure states needed to compare it. Use the same records, words, interactions, component variants, type, and tokens in every option.
+Use when explicitly invoked. Read the draft scope, brand notes, the UI sections of `.rigel/engineering.md`, and the stack AGENTS guidance. Use the platform control and navigation patterns in that guide. Pick the most consequential journey and the realistic synthetic records, messages, and failure states needed to compare it. Use the same records, words, interactions, component variants, type, and tokens in every option.
 
 Inspect three to five relevant rendered benchmarks in a browser. For each, save its URL, the screen and viewport inspected, a capture or observation, a pattern to adopt, and a pattern to avoid. Prefer products that solve a similar task or information-density problem. Apply the observations to the current brand and scope.
 

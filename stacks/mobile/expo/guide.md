@@ -10,6 +10,8 @@ Use this profile for an Android or iOS app built with Expo, React Native, TypeSc
 
 ## Structure and decisions
 
+Use the project root `AGENTS.md` for the stack-specific source layout, coding rules and a worked feature path.
+
 - Put navigation and screen wiring in the generated Expo Router app directory. Keep feature rules in feature modules and wrap native capabilities in adapters. Use accessible React Native primitives as atoms and apply semantic color, type, and spacing across platforms.
 - Plan touch targets, safe areas, orientation, keyboard, platform back behavior, permission denial, interruption, and network loss as applicable. Simulate foreground and background transitions when features depend on them.
 - Use SQLite when durable local app data calls for it. Keep migrations explicit and define who owns data when the app can work offline. For authenticated flows use platform-backed credential storage and keep personal information out of previews and logs.

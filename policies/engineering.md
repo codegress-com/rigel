@@ -9,6 +9,12 @@ Read this policy with the approved specification, applicable `AGENTS.md`, and th
 - Use entities for identity and lifecycle, value objects for constrained values, and aggregates for rules that must stay consistent in a transaction. Add an adapter interface where I/O or a platform dependency needs a stable contract. Keep a single source of truth for each rule.
 - Keep module responsibilities narrow and prefer existing abstractions and conventions. Carry errors with enough context for callers and diagnostics. Check compatibility with previously stored data, existing clients, retries, and concurrent writes where relevant.
 
+## Choose the smallest useful structure
+
+For a small feature, prefer a route or screen, a feature module, and a focused test. Introduce separate domain, application, and adapter files when a feature has real invariants, more than one entry point, or I/O that needs testing or isolation. Put business vocabulary in feature names. Share technical primitives and truly reusable components. Keep domain-specific code in the owning feature and expose a small public interface when another feature needs it.
+
+Trace the normal path and one material failure through entry point, validation, rule, operation and user-visible result. Use an explicit failure or denied result when the caller can recover. Keep a single owner for mutable state and choose where it belongs. Start with route state, local UI state or the feature's data source. Add shared state, background work or abstraction when a concrete requirement needs it.
+
 ## Data and access
 
 - Validate inputs at entry points and enforce authorization on the server or native boundary that owns the action. Scope access by principal, resource, and operation. Include explicit denied and invalid cases in acceptance scenarios where applicable.
@@ -39,6 +45,12 @@ Show consequential loading, empty, error, disabled, confirmation, and success st
 - For vulnerability findings, record advisory IDs, affected versions, inventory, and remediation or open issue. For licenses, check direct and transitive packages, including relevant JavaScript and native inventories. Flag copyleft, other unapproved terms, and unknown metadata. Changing policy requires an explicit project owner decision with scope and rationale. Keep out-of-coverage dependencies visible.
 - Map tests and manual observations to acceptance scenarios. Use focused tests for invariants, integration tests for boundaries, and a small set of real application journeys. State exactly which environments ran. Independently review the diff, the rules, and the evidence for the same source revision.
 - Keep user and development docs outside `.rigel/`. Update setup, run commands, configuration, migration, supported platform, and troubleshooting information when behavior changes. Store specs and workflow evidence in `.rigel/`.
+
+## Test and review by observable behavior
+
+Start with stable fixtures and a test at the cheapest boundary that provides confidence. Exercise rules with their edge values, integrations with invalid input and a failing dependency, and important journeys through their normal entry point. Assertions should observe the result and integrity of the affected records. Mock outside the boundary under test. Include a regression when fixing a reproducible defect. Confirm the standard Make target collects any new suite.
+
+An independent reviewer traces a representative requirement from the approved spec through the entry point, owning rule, write boundary and actual test. They examine the diff that changes those areas, related `AGENTS.md` guidance, and the recorded revision. A claim of platform behavior needs evidence on that target. For a finding, record the affected file or scenario, user impact and the observation that would demonstrate a fix.
 
 ## Visual references and implementation
 

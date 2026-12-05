@@ -77,8 +77,9 @@ def configure(root: Path, config: dict, guidance: str, adopted: bool, display_na
         write_new(root / "Makefile", makefile(set(config["commands"])))
     agents = root / "AGENTS.md"
     instructions = (
-        "Read .rigel/specs and the approved change before editing. "
-        "Use the project Makefile for development and verification. Read .rigel/engineering.md and .rigel/stack-guide.md when present. "
+        "Read the approved change and applicable project instructions before editing. "
+        "Use .rigel/engineering.md for shared engineering rules and .rigel/stack-guide.md for stack setup and target checks. "
+        "Keep requirements, code and observable evidence linked. Use the root Makefile for development and verification. "
         "Keep application docs up to date and report incomplete checks.\n\n"
         + guidance.rstrip() + "\n"
     )
