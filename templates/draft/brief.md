@@ -17,3 +17,5 @@ Display name: <!-- rigel:required Enter the project name as users see it. -->
 ## Open decisions
 
 <!-- List decisions and their impact, or write "None identified." -->
+
+Conversation language: <!-- rigel:required Enter the language for the agent chat. -->

@@ -40,7 +40,9 @@
       "pnpm",
       "exec",
       "eslint",
-      "."
+      ".",
+      "--ignore-pattern",
+      ".rigel/**"
     ],
     "test": [
       "pnpm",

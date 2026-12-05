@@ -1,0 +1,12 @@
+{
+  "options": ["option-a.html", "option-b.html", "option-c.html"],
+  "stylesheet": "shared.css",
+  "references": [
+    {"url": "https://first.example", "capture": "references/first.png", "observed": "Screen and viewport", "adopt": "Pattern", "avoid": "Pattern"},
+    {"url": "https://second.example", "capture": "references/second.png", "observed": "Screen and viewport", "adopt": "Pattern", "avoid": "Pattern"},
+    {"url": "https://third.example", "capture": "references/third.png", "observed": "Screen and viewport", "adopt": "Pattern", "avoid": "Pattern"}
+  ],
+  "baseline": [{"action": "visible_count", "selector": "[data-item]", "value": 3}],
+  "journey": [{"action": "click", "selector": "[data-record-action]"}],
+  "primary": {"selector": "[data-item='first']", "before": "Pending", "after": "Done"}
+}

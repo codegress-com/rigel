@@ -7,10 +7,14 @@ async function validate(page, steps, baseline = false) {
     const target = page.locator(step.selector);
     switch (step.action) {
       case "text":
+        await target.waitFor({state: "visible"});
         if (!(await target.innerText()).includes(step.value)) throw Error(`Unexpected text: ${step.selector}`);
         break;
       case "count":
         if (await target.count() !== step.value) throw Error(`Unexpected count: ${step.selector}`);
+        break;
+      case "visible_count":
+        if (await page.locator(step.selector).filter({visible: true}).count() !== step.value) throw Error(`Unexpected visible count: ${step.selector}`);
         break;
       case "visible":
         await target.waitFor({ state: "visible" });
@@ -55,7 +59,12 @@ async function main(ui, kit) {
   const origin = `http://127.0.0.1:${server.address().port}`;
   let browser;
   try {
-    browser = await chromium.launch();
+    try { browser = await chromium.launch(); }
+    catch (error) {
+      console.error(/Executable doesn't exist/.test(error.message) ? "Chromium binary is missing. Run playwright install chromium." : "Chromium launch failed.");
+      error.exitCode = 3;
+      throw error;
+    }
     for (const [index, option] of plan.options.entries()) {
       for (const [label, viewport] of [["desktop", {width: 1440, height: 1000}], ["mobile", {width: 390, height: 844}]]) {
         const page = await browser.newPage({viewport, serviceWorkers: "block"});
@@ -71,10 +80,18 @@ async function main(ui, kit) {
           throw Error(`Shared stylesheet missing in ${option}`);
         }
         await validate(page, plan.baseline, true);
+        const primary = page.locator(plan.primary.selector);
+        if (await primary.evaluate(node => Boolean(node.closest('output,[role="status"],[role="alert"],[aria-live]')))) {
+          throw Error("The primary assertion must inspect the task record, outside transient feedback.");
+        }
+        await validate(page, [{action: "text", selector: plan.primary.selector, value: plan.primary.before}], true);
+        const before = await primary.innerText();
         await checkPage(page, errors, option, label);
         const capture = path.join(ui, "rendered", `option-${index + 1}-${label}`);
         await page.screenshot({path: capture + ".png", animations: "disabled"});
         await validate(page, plan.journey);
+        await validate(page, [{action: "text", selector: plan.primary.selector, value: plan.primary.after}], true);
+        if (before === await primary.innerText()) throw Error("The primary task record did not change.");
         await checkPage(page, errors, option, label);
         await page.screenshot({path: capture + "-outcome.png", animations: "disabled"});
         await page.close();
@@ -87,5 +104,5 @@ async function main(ui, kit) {
 
 main(process.argv[2], process.argv[3]).catch(error => {
   console.error(error.message);
-  process.exitCode = 1;
+  process.exitCode = error.exitCode || 1;
 });

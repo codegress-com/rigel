@@ -10,8 +10,9 @@ from unittest.mock import patch
 
 from rigel.change import add_change, approval, fingerprint, one_change
 from rigel.visual import visual
-from rigel.workflow import checkpoint, next_action
-from rigel.verification import check_verification, run_verification
+from rigel.workflow import checkpoint, next_action, present_acceptance, review_context
+from rigel.storage import STORAGE_CASES
+from rigel.verification import check_verification, digest_file, run_verification
 
 
 class VerificationTests(unittest.TestCase):
@@ -21,7 +22,7 @@ class VerificationTests(unittest.TestCase):
         self.root = Path(temporary.name).resolve()
         self.git("init", "--quiet")
         (self.root / ".rigel").mkdir()
-        (self.root / ".rigel/project.json").write_text("{}")
+        (self.root / ".rigel/project.json").write_text(json.dumps({"lockfiles": [], "dependency_free": "Synthetic app with no dependencies."}))
         self.git("add", ".rigel/project.json")
         (self.root / "source.txt").write_text("first revision\n")
         (self.root / "Makefile").write_text(
@@ -117,17 +118,75 @@ class VerificationTests(unittest.TestCase):
         visuals = self.change / "implemented-ui"
         visuals.mkdir()
         (visuals / "browser.log").write_text("Test output")
-        items = {name: {"passed": True, "command": "make test", "artifact": "browser.log"}
-                 for name in ("reopen", "malformed", "overlapping_write")}
-        (visuals / "storage-evidence.json").write_text(json.dumps(items))
+        context = review_context(self.root, self.identifier)
+        items = {name: {"passed": True, "command": "make test", "artifact": "browser.log",
+                        "sha256": digest_file(visuals / "browser.log")} for name in STORAGE_CASES}
+        items["revision"] = context["Revision"]
+        items["approved_spec_sha256"] = context["Approved specification"]
+        receipt = visuals / "storage-evidence.json"
+        incomplete = dict(items)
+        incomplete.pop("impossible_date")
+        receipt.write_text(json.dumps(incomplete))
+        with self.assertRaisesRegex(ValueError, "impossible_date"):
+            checkpoint(self.root, self.identifier, "review", True)
+        receipt.write_text(json.dumps(items))
+        lines = "".join(f"{key}: {value}\n" for key, value in context.items()) + "Reviewer: Independent test reviewer\n"
+        review.write_text(lines + "Decision: pass\n")
         self.assertEqual(checkpoint(self.root, self.identifier, "review", True), 0)
 
-        current = json.loads((self.reports / "verification.json").read_text())
-        lines = f"Revision: {current['commit']}\nApproved specification: {current['approved_spec_sha256']}\n"
         review.write_text(lines + "Decision: changes-requested\n")
-        self.assertEqual(next_action(self.root, self.identifier), "/rgx-implement (review requests changes)")
-        review.write_text(lines.replace(current["approved_spec_sha256"], "previous") + "Decision: changes-requested\n")
+        self.assertEqual(next_action(self.root, self.identifier), "/rgx-implement add-export (review requests changes)")
+        review.write_text(lines.replace(context["Approved specification"], "previous") + "Decision: changes-requested\n")
         self.assertTrue(next_action(self.root, self.identifier).startswith("/rgx-review"))
+
+    def record_review(self):
+        context = review_context(self.root, self.identifier)
+        fields = "".join(f"{key}: {value}\n" for key, value in context.items())
+        (self.change / "review.md").write_text(fields + "Reviewer: Independent reviewer\nDecision: pass\n")
+        checkpoint(self.root, self.identifier, "review", True)
+
+    def test_old_review_and_acceptance_cannot_be_promoted(self):
+        (self.change / "design.md").write_text("Design")
+        (self.change / "tasks.md").write_text("- T1 Test implementation")
+        checkpoint(self.root, self.identifier, "plan", True)
+        self.assertEqual(self.verify(), 0)
+        self.assertTrue(next_action(self.root, self.identifier).startswith("/rgx-verify"))
+        (self.change / "verification.md").write_text("Verified")
+        self.record_review()
+        acceptance = self.change / "acceptance.md"
+        acceptance.write_text("Decision: accepted\n")
+        (self.change / "baseline.md").write_text("Accepted baseline")
+        with self.assertRaisesRegex(ValueError, "present-acceptance"):
+            checkpoint(self.root, self.identifier, "accept", True)
+        present_acceptance(self.root, self.identifier)
+        presentation = json.loads((self.change / "accept-presented.json").read_text())
+        fields = f"Presentation: {presentation['Presentation']}\nRevision: {presentation['Revision']}\n"
+        acceptance.write_text(fields + "Accepted by: Pilot user\nTarget coverage: Chromium\nDecision: accepted\n")
+        self.assertEqual(checkpoint(self.root, self.identifier, "accept", True), 0)
+        with acceptance.open("a") as notes:
+            notes.write("Decision: accepted\n")
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            checkpoint(self.root, self.identifier, "accept", True)
+        acceptance.write_text(acceptance.read_text().removesuffix("Decision: accepted\n"))
+        (self.root / "source.txt").write_text("New source")
+        self.commit_sources()
+        self.assertEqual(self.verify(), 0)
+        with self.assertRaisesRegex(ValueError, "Revision.*current"):
+            checkpoint(self.root, self.identifier, "review", True)
+        self.record_review()
+        with self.assertRaisesRegex(ValueError, "present-acceptance"):
+            checkpoint(self.root, self.identifier, "accept", True)
+
+    def test_make_success_cannot_replace_scan_evidence(self):
+        lock = self.root / "pnpm-lock.yaml"
+        lock.touch()
+        config = self.root / ".rigel/project.json"
+        config.write_text(json.dumps({"lockfiles": [lock.name], "allowed_licenses": ["MIT"]}))
+        self.git("add", lock.name, ".rigel/project.json")
+        self.git("commit", "--quiet", "-m", "Declare fixture inventory")
+        self.assertEqual(self.verify(), 1)
+        with self.assertRaisesRegex(ValueError, "Missing evidence: cve"):
+            self.check()
 
     def test_an_active_run_prevents_a_second_check_or_run(self):
         self.assertEqual(self.verify(), 0)

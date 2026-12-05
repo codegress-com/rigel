@@ -1,6 +1,9 @@
 """Exercise the browser contract when a local Playwright module is supplied."""
 
+import hashlib
 import json
+import struct
+import zlib
 import os
 from pathlib import Path
 import tempfile
@@ -18,6 +21,10 @@ class VisualPreviewTests(unittest.TestCase):
             root = Path(sandbox).resolve()
             (root / ".rigel").mkdir()
             (root / ".rigel/project.json").write_text("{}")
+            manifest = root / "package.json"
+            lockfile = root / "pnpm-lock.yaml"
+            manifest.write_text('{"name":"fixture"}')
+            lockfile.write_text("lockfileVersion: 9.0")
             change_id = "reading-list"
             add_change(root, change_id)
             prepare(root, "ui", change_id)
@@ -27,14 +34,23 @@ class VisualPreviewTests(unittest.TestCase):
             self.assertEqual(visual(root, change_id, "pending", None, None, "first"), 0)
             ui = change / "ui"
             css = ui / "shared.css"
-            css.write_text("body { font: 1rem system-ui; margin: 24px; }\n")
+            base_css = "body { font: 1rem system-ui; margin: 24px; } [data-layout^=split] { margin-left: 80px; } [data-layout^=grouped] { text-align: center; }"
+            css.write_text(base_css)
+            def chunk(name, data):
+                return struct.pack(">I", len(data)) + name + data + struct.pack(">I", zlib.crc32(name + data))
+            for index in range(3):
+                header = struct.pack(">IIBBBBB", 24, 24, 8, 2, 0, 0, 0)
+                data = b"".join(b"\0" + b"".join(bytes((index * 70, row * 9, column * 9)) for column in range(24)) for row in range(24))
+                png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(data)) + chunk(b"IEND", b"")
+                note = ui / f"reference-{index}.png"
+                note.write_bytes(png)
             options = ["list.html", "split.html", "grouped.html"]
             document = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>Reading list</title><link rel="stylesheet" href="shared.css"></head>
 <body><main><h1>Reading list</h1><p class="article">Winter garden</p>
 <button type="button">Mark article read</button></main>
-<script>document.querySelector("button").onclick = () => document.querySelector(".article").remove();</script>
+<script>document.querySelector("button").onclick = () => document.querySelector(".article").textContent = "Winter garden read";</script>
 </body></html>"""
             for option in options:
                 (ui / option).write_text(document.replace("<main>", '<main data-layout="' + option + '">'))
@@ -42,25 +58,45 @@ class VisualPreviewTests(unittest.TestCase):
                 "options": options,
                 "stylesheet": "shared.css",
                 "references": [
-                    {"url": f"https://example.invalid/{index}", "observed": "Narrow list",
-                     "adopt": "Clear title", "avoid": "Hidden fields"} for index in range(3)
+                    {"url": f"https://public-reference-{index}.com/", "observed": "Narrow list",
+                     "adopt": "Clear title", "avoid": "Hidden fields", "capture": f"reference-{index}.png"} for index in range(3)
                 ],
                 "baseline": [
                     {"action": "count", "selector": ".article", "value": 1},
                     {"action": "text", "selector": ".article", "value": "Winter garden"},
                 ],
+                "primary": {"selector": ".article", "before": "Winter garden", "after": "Winter garden read"},
                 "journey": [
                     {"action": "click", "selector": "button"},
-                    {"action": "count", "selector": ".article", "value": 0},
+                    {"action": "text", "selector": ".article", "value": "Winter garden read"},
                 ],
             }))
             kit = Path(os.environ["RIGEL_TEST_PLAYWRIGHT"])
             self.assertEqual(visual(root, change_id, "render", None, kit, None), 0)
             self.assertEqual(len(list((ui / "rendered").glob("*.png"))), 12)
+            self.assertEqual(manifest.read_text(), '{"name":"fixture"}')
+            self.assertEqual(lockfile.read_text(), "lockfileVersion: 9.0")
             self.assertEqual(visual(root, change_id, "links", None, None, None), 0)
             self.assertEqual(visual(root, change_id, "selected", options[0], None, None), 0)
+            with self.assertRaisesRegex(ValueError, "current receipt"):
+                approval(root, change_id, None, False)
+            digest = hashlib.sha256((ui / "rendered/receipt.json").read_bytes()).hexdigest()
+            with (change / "ui.md").open("a") as notes:
+                notes.write(f"Visual receipt: {digest}\nVisual reviewer: Independent reviewer\n")
             self.assertEqual(approval(root, change_id, None, False), 0)
-            css.write_text("body { min-width: 1000px; }")
+            css.write_text(base_css + " .article { display: none; }")
+            with self.assertRaisesRegex(ValueError, "rendering failed"):
+                visual(root, change_id, "render", None, kit, None)
+            (ui / options[0]).write_text(document.replace('<p class="article">Winter garden</p>',
+                '<output class="article">Winter garden</output>'))
+            css.write_text(base_css)
+            with self.assertRaisesRegex(ValueError, "rendering failed"):
+                visual(root, change_id, "render", None, kit, None)
+            (ui / options[0]).write_text(document.replace("<main>", '<main data-layout="list.html">'))
+            css.write_text("body { margin: 24px; }")
+            with self.assertRaisesRegex(ValueError, "identical"):
+                visual(root, change_id, "render", None, kit, None)
+            css.write_text(base_css + "body { min-width: 1000px; }")
             with self.assertRaisesRegex(ValueError, "evidence is stale"):
                 check_preview(change)
             with self.assertRaisesRegex(ValueError, "rendering failed"):

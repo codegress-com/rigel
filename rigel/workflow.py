@@ -7,7 +7,8 @@ from pathlib import Path
 from .artifacts import completed_text, state_path
 from .change import approved_fingerprint, one_change
 from .verification import digest_file, revision, verification_snapshot, write_report
-from .visual import visual_state
+from .visual import require_visual_decision, visual_impact, visual_state
+from .storage import STORAGE_CASES
 
 STAGES = ("plan", "review", "accept", "handoff")
 DOCUMENTS = {
@@ -63,6 +64,38 @@ def check_record(root: Path, identifier: str, stage: str, expected: dict) -> byt
     return recorded
 
 
+def field(content: str, name: str, expected: str | None = None) -> str:
+    values = [line.partition(":")[2].strip() for line in content.splitlines() if line.startswith(name + ":")]
+    if len(values) > 1:
+        raise ValueError(f"{name} must appear once. Remove duplicate fields.")
+    if not values or not values[0] or (expected is not None and values[0] != expected):
+        suffix = f" with current value '{expected}'" if expected is not None else ""
+        raise ValueError(f"Record {name}{suffix}.")
+    return values[0]
+
+
+def review_context(root: Path, identifier: str) -> dict:
+    report, raw = verification_snapshot(root, identifier)
+    return {
+        "Revision": report["commit"],
+        "Approved specification": report["approved_spec_sha256"],
+        "Verification receipt": hashlib.sha256(raw).hexdigest(),
+    }
+
+
+def present_acceptance(root: Path, identifier: str) -> int:
+    reviewed = check_record(root, identifier, "review", phase_inputs(root, identifier, "review"))
+    context = review_context(root, identifier)
+    context["Review receipt"] = hashlib.sha256(reviewed).hexdigest()
+    digest = text_hash(json.dumps(context, sort_keys=True))
+    write_report(state_path(root, "changes", identifier, "accept-presented.json"), {**context, "Presentation": digest})
+    for key, value in context.items():
+        print(f"{key}: {value}")
+    print(f"Presentation: {digest}")
+    print(state_path(root, "changes", identifier, "verification.md"))
+    return 0
+
+
 def phase_inputs(root: Path, identifier: str, stage: str) -> dict:
     change = one_change(root, identifier)
 
@@ -74,20 +107,24 @@ def phase_inputs(root: Path, identifier: str, stage: str) -> dict:
                 completed_text(visual)
             inputs = {"approved_spec_sha256": approved_fingerprint(change)}
         elif current == "review":
-            _, snapshot = verification_snapshot(root, identifier)
+            context = review_context(root, identifier)
             visuals = state_path(root, "changes", identifier, "implemented-ui")
             if "Persistence: browser-local" in completed_text(change / "spec.md").splitlines():
                 storage = state_path(root, "changes", identifier, "implemented-ui", "storage-evidence.json")
                 if not storage.is_file():
                     raise ValueError("Record browser storage recovery and concurrent-write tests before review.")
                 evidence = json.loads(storage.read_text(encoding="utf-8"))
-                for scenario in ("reopen", "malformed", "overlapping_write"):
+                for scenario in STORAGE_CASES:
                     entry = evidence.get(scenario, {})
                     artifact_name = entry.get("artifact", "")
                     artifact = visuals / artifact_name
-                    if (entry.get("passed") is not True or not entry.get("command", "").strip()
+                    if (evidence.get("revision") != context["Revision"]
+                            or evidence.get("approved_spec_sha256") != context["Approved specification"]
+                            or entry.get("passed") is not True
+                            or not entry.get("command", "").strip()
                             or not artifact_name or artifact.resolve() != artifact
-                            or not artifact.is_relative_to(visuals) or not artifact.is_file()):
+                            or not artifact.is_relative_to(visuals) or not artifact.is_file()
+                            or entry.get("sha256") != digest_file(artifact)):
                         raise ValueError(f"Missing executable browser storage evidence: {scenario}.")
             visual_hashes = {
                 file.relative_to(visuals).as_posix(): digest_file(file)
@@ -95,7 +132,7 @@ def phase_inputs(root: Path, identifier: str, stage: str) -> dict:
             }
             inputs = {
                 "plan_sha256": prior_record("plan"),
-                "verification_sha256": hashlib.sha256(snapshot).hexdigest(),
+                "verification_sha256": context["Verification receipt"],
                 "implemented_ui_sha256": visual_hashes,
             }
         else:
@@ -106,9 +143,24 @@ def phase_inputs(root: Path, identifier: str, stage: str) -> dict:
         for name in DOCUMENTS[current]:
             content = completed_text(state_path(root, "changes", identifier, name))
             if name in DECISIONS:
-                required = f"Decision: {DECISIONS[name]}"
-                if [line for line in content.splitlines() if line.startswith("Decision:")] != [required]:
-                    raise ValueError(f"{name} must record '{required}'.")
+                field(content, "Decision", DECISIONS[name])
+            if name == "review.md":
+                for key, value in context.items():
+                    field(content, key, value)
+                field(content, "Reviewer")
+            if name == "acceptance.md":
+                context = review_context(root, identifier)
+                context["Review receipt"] = inputs["review_sha256"]
+                digest = text_hash(json.dumps(context, sort_keys=True))
+                presentation = state_path(root, "changes", identifier, "accept-presented.json")
+                expected = {**context, "Presentation": digest}
+                if not presentation.is_file() or json.loads(presentation.read_text(encoding="utf-8")) != expected:
+                    raise ValueError("Present the current reviewed revision with rigel present-acceptance before recording.")
+                field(content, "Presentation", digest)
+                field(content, "Revision", context["Revision"])
+                field(content, "Accepted by")
+                field(content, "Target coverage")
+                inputs["presentation"] = digest
             documents[name] = text_hash(content)
         return {"schema": 1, "change": identifier, "stage": current, "inputs": inputs, "documents": documents}
 
@@ -146,6 +198,7 @@ def next_action(root: Path, identifier: str) -> str:
             elif stage == "verification":
                 revision(root.resolve())
                 verification_snapshot(root, identifier)
+                completed_text(change / "verification.md")
             else:
                 check_record(root, identifier, stage, phase_inputs(root, identifier, stage))
         except (OSError, ValueError, KeyError) as error:
@@ -153,27 +206,37 @@ def next_action(root: Path, identifier: str) -> str:
                 try:
                     spec = completed_text(change / "spec.md")
                     visual = visual_state(change)
+                    impact = visual_impact(spec)
                 except (OSError, ValueError):
                     return f"{action} ({error})"
+                if impact == "required" or (impact is None and visual.get("kind") == "first"):
+                    try:
+                        require_visual_decision(change)
+                    except (OSError, ValueError, KeyError, TypeError) as visual_error:
+                        return f"/rgx-ui {identifier} ({visual_error})"
                 if visual.get("mode") == "pending":
-                    if "Visual impact: none" in spec.splitlines():
-                        return f"/rgx-spec {identifier} (record the nonvisual decision)"
-                    if visual.get("kind") == "first" or "Visual impact: required" in spec.splitlines():
-                        return f"/rgx-ui {identifier} (choose a visual direction)"
                     return f"/rgx-spec {identifier} (record the visual impact)"
             if stage == "review":
                 note = change / "review.md"
                 if note.is_file() and not note.is_symlink():
-                    record, _ = verification_snapshot(root, identifier)
-                    lines = note.read_text(encoding="utf-8").splitlines()
-                    spec_line = f"Approved specification: {record['approved_spec_sha256']}"
-                    if [line for line in lines if line.startswith("Decision:")] == ["Decision: changes-requested"] and (
-                        f"Revision: {record['commit']}" in lines and spec_line in lines
-                    ):
-                        return "/rgx-implement (review requests changes)"
+                    context = review_context(root, identifier)
+                    try:
+                        content = completed_text(note)
+                        field(content, "Decision", "changes-requested")
+                        field(content, "Reviewer")
+                        for key, value in context.items():
+                            field(content, key, value)
+                    except ValueError:
+                        pass
+                    else:
+                        return f"/rgx-implement {identifier} (review requests changes)"
             if stage == "verification":
                 if state_path(root, "changes", identifier, "handoff.json").is_file():
                     return f"handoff previously recorded; checkout or reverify its source for a current check ({error})"
-                return f"/rgx-implement or {action} ({error})"
+                try:
+                    revision(root.resolve())
+                except ValueError as source_error:
+                    return f"/rgx-implement {identifier} ({source_error})"
+                return f"{action} {identifier} ({error})"
             return f"{action} ({error})"
     return "handoff recorded"

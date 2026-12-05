@@ -10,7 +10,7 @@
 
 ## Independent visual review
 
-Record the reviewer, screenshots and states inspected, findings, and disposition. Use `Visual review: pass` after the reviewed revision passes.
+Record the reviewer, screenshots and states inspected, findings, and disposition. Record Visual reviewer and Visual receipt, then use `Visual review: pass` after the reviewed captures pass.
 
 ## Selection
 

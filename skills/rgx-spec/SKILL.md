@@ -5,10 +5,12 @@ description: Write or revise testable requirements, then obtain explicit approva
 
 # Specify the change
 
-Use when explicitly invoked. Before project setup, use the `spec.md` beside the brief prepared by `/rgx-new`. In an initialized project, use `.rigel/changes/<id>/spec.md`; `rigel prepare spec <id>` preserves any existing draft. Read the brief or affected accepted baseline and applicable instructions.
+Use only when invoked. Run `rigel context spec [id]` first. Use the displayed draft or change paths and move the conversation into the recorded language. Files and machine fields keep the repository language.
 
-1. Work with the user on the smallest useful behavior. Use their vocabulary. Give each requirement an ID, and map each acceptance scenario to an observable result. Clarify role, validation, failure, recovery, or privacy cases that affect acceptance. Record scope exclusions and preserve relevant existing behavior.
-2. Before setup, record `Visual impact: required` or `Visual impact: none` and any pending design decisions in the draft. Present it for feedback and suggest `/rgx-init`. End the draft phase here. Keep that visual-impact line current for an initialized project. Run `rigel visual <id> none` only when there is no visual impact and explain why in the spec. For visual work, route to `/rgx-ui <id>` until the user selects a verified option or explicitly defers. For requirements that store user data in the browser, include the line `Persistence: browser-local` and specify reopen, malformed data recovery, and overlapping writes.
-3. For final approval, link the selected evidence in `ui.md` and in the specification. Finish the required template fields and resolve assumptions that affect acceptance. Run `rigel approval <id>` before asking for approval. It saves the presented digest to `presented.sha256`. Show the exact version, links, and important decisions. After explicit approval, pass that saved digest to `rigel approval <id> --record <digest>`. On resuming the conversation use the presented digest, even if current files now differ. If inputs changed, present the revised version first.
+1. State the smallest useful behavior, preserved behavior and exclusions. Assign IDs to requirements and observable scenarios. Ask only the highest-impact missing question.
+2. Record one `Visual impact: required` or `Visual impact: none` line. For browser-local data use `Persistence: browser-local` and define reopen, malformed data including impossible dates, overlapping writes and failed writes.
+3. In a parent draft, save the spec, rerun `rigel context spec <draft-id>` and give its next action. Stop before asking for final approval or preparing UI. After initialization, use the actual imported change ID.
+4. In an initialized change, record `rigel visual <id> none` for explicitly nonvisual work. For a required preview use the recorded selection or explicit deferral from `/rgx-ui <id>`. Update the single Visual impact section and remove pending wording and old draft IDs.
+5. Run `rigel approval <id> --links`. Show the exact version, scope and artifact links. Save the output digest before asking for approval. After explicit approval, record the saved digest using `rigel approval <id> --record <digest>`. Re-present if anything changed.
 
-A change to agreed behavior or approved visuals returns here. End the phase with the approval state and suggest `/rgx-plan <id>` only after approval is recorded.
+End at the current manual step. A material scope or visual change returns here.

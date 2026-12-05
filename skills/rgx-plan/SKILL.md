@@ -5,7 +5,7 @@ description: Translate an approved Rigel specification into a small implementati
 
 # Plan the change
 
-Use when explicitly invoked. Run `rigel approval <id> --check`, then `rigel prepare plan <id>`. Read the approved spec and visual materials, applicable `AGENTS.md`, `.rigel/engineering.md`, and relevant stack guidance. Inspect only the code touched by the requirements and the boundaries it crosses.
+Use when explicitly invoked. Start with `rigel context plan <id>`. Run `rigel approval <id> --check`, then `rigel prepare plan <id>`. Read the approved spec and visual materials, applicable `AGENTS.md`, `.rigel/engineering.md`, and relevant stack guidance. Inspect only the code touched by the requirements and the boundaries it crosses.
 
 Describe the affected modules and ownership, implementation choices, permissions or data flows, compatibility and migration concerns, and verification prerequisites in `design.md`. Keep lightweight features compact. For complex business behavior, locate invariants and adapters explicitly. For visual work, map layouts and states to existing components and identify the few new primitives or compositions needed.
 

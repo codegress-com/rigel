@@ -37,11 +37,19 @@ Expo's standard build covers the JavaScript export. Its Android and iOS targets 
 
 ## Verification evidence
 
-Run `rigel verify <id>` at the app's Git root after approval and commit. It executes `make verify` against the current revision and writes `verification.json` and `verify.log` under `.rigel/reports/<id>/`. The record ties the exit code, log, and available scan artifacts to the source commit and approved specification, including referenced visual inputs. A rerun archives the previous report and available artifacts under that change's `history/`.
+Run `rigel verify <id>` at the app's Git root after approval and commit. It executes `make verify` against the current revision and writes `verification.json` and `verify.log` under `.rigel/reports/<id>/`. The record ties the exit code, log, and required scan and test artifacts to the source commit and approved specification, including referenced visual inputs. A rerun archives the previous report and available artifacts under that change's `history/`.
 
 Use `rigel verify <id> --check` to check the stored record against the current inputs. A changed source revision, stale approval, or changed evidence needs a fresh result. Use the independent review and acceptance records for the scenario, device, and target coverage required by the spec.
 
-Standalone Make scans write to `.rigel/reports/` with the generated runner. `rigel readiness` runs both scans after installation and writes a separate result under `.rigel/reports/readiness/`. Older project runners and adopted Make recipes can write to a different location. Record the actual inventory and report paths. Findings can include transitive or optional packages for another platform.
+Standalone Make scans write to `.rigel/reports/` with the generated runner. `rigel readiness` runs both scans after installation and writes a separate result under `.rigel/reports/readiness/`. Use `rigel readiness --check` to confirm that the result still matches package files and the policy. Adopted projects can adapt their proof to the evidence contract below. Findings can include transitive or optional packages for another platform.
+
+### Evidence from a custom Makefile
+
+During verification and readiness, Rigel provides an absolute `RIGEL_SCAN_REPORT_DIR`. Make recipes can use native tools and normalize their evidence into that directory. Each `cve.json` and `licenses.json` must describe every configured lockfile and its packages. Use an OSV-compatible `results` array with each entry containing `source.path` and `packages`. Each package record includes `package.name` and `package.version`. Include vulnerability IDs under `vulnerabilities` and license identifiers and violations under `licenses` and `license_violations`. Keep the tool's failure status. Missing and incomplete evidence keep verification open.
+
+For a project intentionally without third-party dependencies, set `lockfiles` to an empty list and `dependency_free` to a concrete rationale in committed project configuration. A missing expected lockfile or an unsupported dependency setup still needs coverage.
+
+For Node's built-in runner the generated Makefile collects the files that actually ran. For another runner, write `tests.json` with a `files` array of project-relative collected paths. Rigel discovers JavaScript and TypeScript test files and accepts additional `test_patterns` for adopted stacks. Use `test_exclusions` to record a reason for each intentional omission. Projects created with older runners can wire the [Node reporter](../scripts/test-reporter.mjs) into their Make recipe for verification or emit the same evidence from their own test command.
 
 ## Deterministic phase operations
 
@@ -52,33 +60,29 @@ The skills use the runner to create and check records. People approve the scope 
 | Seed a draft or phase document | `rigel prepare <kind> [id]` keeps existing edits. For new apps use `rigel prepare draft <slug> --root <parent>`. |
 | Scaffold or import a draft | `rigel init <profile> <destination> --draft <slug>` imports from the destination parent. Use `--parent <parent>` with `--draft` to default the folder to the slug. Omit `--draft` to scaffold directly. |
 | Present and record an adopted baseline | `rigel baseline`, then `rigel baseline --record <digest>` after explicit user approval of that version. |
-| Present and record a change specification | `rigel approval <id>`, then `rigel approval <id> --record <digest>` after explicit approval. The recorded digest must match the presented and current inputs. |
+| Present and record a change specification | `rigel approval <id> --links`, then `rigel approval <id> --record <digest>` after explicit approval. The recorded digest must match the presented and current inputs. |
 | Record or recheck a completed phase | `rigel checkpoint <id> <stage> --record` or `--check`. Stages are `plan`, `review`, `accept`, and `handoff`. |
 | Track task progress | `rigel progress <id>` or `rigel progress <id> --set T1 complete`. Supported states are `pending`, `blocked`, and `complete`. |
 
-A plan checkpoint ties the design and stable task IDs to the approved scope. Review depends on current passing verification and completed verification notes. Acceptance depends on a passing review and publishes the change's baseline under `.rigel/specs/changes/`. Handoff depends on acceptance. Use `rigel status` for the next applicable step after an input changes.
+A plan checkpoint ties the design and stable task IDs to the approved scope. Review depends on current passing verification and completed verification notes. Present the passing review with `rigel present-acceptance <id>`. Acceptance binds that presentation to the reviewed revision and publishes the change's baseline under `.rigel/specs/changes/`. Handoff depends on acceptance. Use `rigel status` for the next applicable step after an input changes.
 
 ## Visual preview contract
 
-[Install Playwright and Chromium](install.md#set-up-the-preview-toolkit) before rendering. Add `ui/preview-plan.json` under the change directory.
+Run `rigel prepare ui <id>` for the starter manifest, or `rigel preview-guide` for the contract and media-tool setup. Preview alternatives use the same content and controls and include individually captured benchmarks. The browser checks visible fixtures, a change to the primary task record and distinct rendered layouts. The receipt binds sources and captures at 1440×1000 and 390×844.
 
-- **`options` and `stylesheet`** hold paths relative to `ui/`. Use three distinct HTML pages for a first design or redesign and one for scoped work. Share tokens, controls, sample data, and stable test attributes.
-- **`references`** contains three to five distinct HTTPS references. Each records `url`, `observed` (screen, viewport, and pattern), `adopt`, and `avoid`.
-- **`baseline` and `journey`** use a common set of assertions and actions across every option. Each step has `action` and a CSS `selector`. Supported actions are `click`, `fill` (string `value`), `select` (option `value`), `text` (expected substring `value`), `count` (numeric `value`), `visible`, and `hidden`. End the journey by asserting the task outcome. Include the relevant validation or failure state.
-
-```sh
-change_id=initial-scope
-preview_kit="$HOME/.local/share/rigel-preview"
-rigel visual "$change_id" render \
-  --playwright "$preview_kit/node_modules/playwright"
-rigel visual "$change_id" links
-```
-
-Set `change_id` to the change you want to render. The runner serves files locally, blocks external browser requests, and captures initial and outcome states at 1440×1000 and 390×844. It records input and screenshot hashes. Record independent visual review and relative preview links in `ui.md`. A changed preview needs a fresh receipt and a new approval. For interactions that need HTTP, use an agent-served local URL to open the preview.
+Run `rigel visual <id> render`, then `rigel visual <id> links`. If Chromium cannot launch in the coding host, `rigel visual <id> command` prints a terminal command using the same evidence contract. A changed preview needs a fresh receipt and approval.
 
 ## Browser storage evidence
 
-For specs with `Persistence: browser-local`, place `storage-evidence.json` under the change's `implemented-ui/`. Use the keys `reopen`, `malformed`, and `overlapping_write`. Each object has the executed test `command`, the relative `artifact` path to the log or trace under `implemented-ui/`, and `passed` set to the observed result. The reviewer checks that those artifacts support the claims. [Browser-local persistence policy](../policies/engineering.md#browser-local-persistence).
+For specs with `Persistence: browser-local`, build and serve the committed revision locally. Run:
+
+```sh
+rigel storage-check initial-scope http://localhost:3000 tests/browser-storage.cjs
+```
+
+The committed CommonJS adapter exposes asynchronous `ready(page)`, `seed(page, scenario)`, `submit(page, action)`, `read(page)`, `holdWrites(first, second)`, `settle(first, second)` and `rejectWrites(page)` functions. Its `expected` map defines observable state for `reopen`, `malformed`, `impossible_date` and `overlapping_write`. `seed` supplies clean, malformed JSON and mixed valid and impossible-date data. `read` reads the displayed product state. The `first` and `second` actions update different records through UI controls. The `rejected` action attempts a distinct write that would change the observed state if it succeeded. `holdWrites` returns asynchronous `waitForBoth` and `release` methods so both writes demonstrably compete before proceeding. The adapter also supplies the application's visible `errorSelector`. Review the adapter and explain platform limits, including browsers without the chosen synchronization primitive.
+
+Rigel reopens a real Chromium profile, runs the checks, and records the browser log and its hash with the current source revision and approved spec. Review checks that the adapter and observed outputs cover all scenarios. [Browser-local persistence policy](../policies/engineering.md#browser-local-persistence).
 
 ## Extend the catalog
 

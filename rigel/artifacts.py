@@ -1,5 +1,6 @@
 """Create workflow documents from the checked-in templates."""
 
+import hashlib
 from pathlib import Path
 import re
 
@@ -66,6 +67,8 @@ def prepare(root: Path, kind: str, identifier: str | None) -> int:
         if not identifier or not NAME.fullmatch(identifier):
             raise ValueError("Supply a valid change ID.")
         path = state_path(root, "changes", identifier)
+        if kind == "ui" and not state_path(root, "project.json").is_file():
+            raise ValueError("Initialize the draft with /rgx-init before opening /rgx-ui.")
         if not (path / "spec.md").is_file():
             raise ValueError(f"Open the change first: rigel change {identifier}")
         documents = [("change", state_path(root, "changes", identifier, name))
@@ -74,8 +77,22 @@ def prepare(root: Path, kind: str, identifier: str | None) -> int:
     for group, path in documents:
         result = "Created" if copy_template(group, path) else "Existing"
         print(f"{result}: {path.relative_to(root.resolve())}")
+    if kind == "review":
+        note = state_path(root, "changes", identifier, "review.md")
+        content = note.read_bytes()
+        if b"<!-- rigel:required" not in content and content.strip():
+            digest = hashlib.sha256(content).hexdigest()
+            archived = state_path(root, "changes", identifier, "review-history", f"{digest}.md")
+            archived.parent.mkdir(exist_ok=True)
+            try:
+                with archived.open("xb") as file:
+                    file.write(content)
+            except FileExistsError:
+                pass
     if kind == "ui":
         state_path(root, "changes", identifier, "ui").mkdir(exist_ok=True)
+        for name in ("preview-plan.json", "preview-guide.md"):
+            copy_template("ui", state_path(root, "changes", identifier, "ui", name))
     return 0
 
 
