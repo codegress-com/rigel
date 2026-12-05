@@ -193,7 +193,7 @@ def run_task(root: Path, task: str) -> int:
             and command[-2:] == ["run", "test"] and (root / "package.json").is_file()):
         script = json.loads((root / "package.json").read_text(encoding="utf-8")).get("scripts", {}).get("test", "")
         args = shlex.split(script)
-        reporter = root / ".rigel/tools/test-reporter.cjs"
+        reporter = root / ".rigel/tools/test-reporter.mjs"
         if args[:2] == ["node", "--test"] and reporter.is_file() and all(
             part.endswith((".js", ".cjs", ".mjs", ".ts", ".cts", ".mts")) and not part.startswith("-")
             and not any(token in part for token in ("*", "?", "[", "$")) for part in args[2:]

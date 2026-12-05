@@ -45,7 +45,7 @@ class EvidenceTests(unittest.TestCase):
     def test_node_reporter_detects_omitted_suite(self):
         for name in ("alpha", "beta"):
             (self.root / f"{name}.test.cjs").write_text(f'require("node:test")("{name}", () => {{}});')
-        reporter = ROOT / "scripts/test-reporter.cjs"
+        reporter = ROOT / "scripts/test-reporter.mjs"
         command = ["node", "--test", f"--test-reporter={reporter}"]
         from os import environ
         environment = {**environ, "RIGEL_SCAN_REPORT_DIR": str(self.reports)}

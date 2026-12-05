@@ -1,7 +1,7 @@
-const fs = require("node:fs");
-const path = require("node:path");
+import fs from "node:fs";
+import path from "node:path";
 
-module.exports = async function* (source) {
+export default async function* collect(source) {
   const files = new Set();
   for await (const event of source) {
     if (event.type === "test:pass") {
@@ -19,4 +19,4 @@ module.exports = async function* (source) {
   }
   const report = path.join(process.env.RIGEL_SCAN_REPORT_DIR, "tests.json");
   fs.writeFileSync(report, JSON.stringify({files: [...files].sort()}) + "\n", {flag: "wx"});
-};
+}

@@ -49,7 +49,7 @@ During verification and readiness, Rigel provides an absolute `RIGEL_SCAN_REPORT
 
 For a project intentionally without third-party dependencies, set `lockfiles` to an empty list and `dependency_free` to a concrete rationale in committed project configuration. A missing expected lockfile or an unsupported dependency setup still needs coverage.
 
-For Node's built-in runner the generated Makefile collects the files that actually ran. For another runner, write `tests.json` with a `files` array of project-relative collected paths. Rigel discovers JavaScript and TypeScript test files and accepts additional `test_patterns` for adopted stacks. Use `test_exclusions` to record a reason for each intentional omission. Projects created with older runners can wire the [Node reporter](../scripts/test-reporter.cjs) into their Make recipe for verification or emit the same evidence from their own test command.
+For Node's built-in runner the generated Makefile collects the files that actually ran. For another runner, write `tests.json` with a `files` array of project-relative collected paths. Rigel discovers JavaScript and TypeScript test files and accepts additional `test_patterns` for adopted stacks. Use `test_exclusions` to record a reason for each intentional omission. Projects created with older runners can wire the [Node reporter](../scripts/test-reporter.mjs) into their Make recipe for verification or emit the same evidence from their own test command.
 
 ## Deterministic phase operations
 

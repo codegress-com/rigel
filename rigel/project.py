@@ -62,7 +62,7 @@ def configure(root: Path, config: dict, guidance: str, adopted: bool, display_na
     state.mkdir()
     write_new(state / "project.json", json.dumps(config, indent=2) + "\n")
     write_new(state / "tools" / "project.py", (ROOT / "rigel" / "project_runner.py").read_text(encoding="utf-8"))
-    write_new(state / "tools" / "test-reporter.cjs", (ROOT / "scripts" / "test-reporter.cjs").read_text(encoding="utf-8"))
+    write_new(state / "tools" / "test-reporter.mjs", (ROOT / "scripts" / "test-reporter.mjs").read_text(encoding="utf-8"))
     write_new(state / "engineering.md", (ROOT / "policies" / "engineering.md").read_text(encoding="utf-8"))
     profile_root = ROOT / "stacks" / config["profile"]
     if (profile_root / "guide.md").is_file():
