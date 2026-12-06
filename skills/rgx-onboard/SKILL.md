@@ -11,4 +11,4 @@ Run `rigel onboard <root>` if the project has no Rigel state. Resume existing on
 
 Record actual ecosystem and target coverage. For an unsupported stack, document the verified commands and inventories and map them to the shared Make targets. A missing test or scanner stays a gap. Keep source refactors and architecture migrations for later proposals.
 
-Run `rigel baseline`, present the baseline and uncertainties, then use `rigel baseline --record <digest>` only after explicit approval of that version. Report its path and recommend `/rgx-change` once the baseline is accepted. End this phase.
+Run `rigel baseline`, present the baseline and uncertainties, then use `rigel baseline --record <digest>` only after explicit approval of that version. Report its path and recommend `/rgx-spec` once the baseline is accepted. End this phase.

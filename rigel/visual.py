@@ -10,7 +10,7 @@ import struct
 import subprocess
 from urllib.parse import urlparse
 
-from .artifacts import completed_text, state_path
+from .artifacts import change_path, completed_text, product_workspace, state_path
 from .catalog import ROOT
 
 
@@ -169,8 +169,8 @@ def require_visual_decision(change: Path) -> None:
 
 
 def visual(root: Path, identifier: str, action: str, value: str | None, kit: Path | None, kind: str | None) -> int:
-    change = state_path(root, "changes", identifier)
-    if not state_path(root, "project.json").is_file():
+    change = change_path(root, identifier)
+    if not state_path(root, "project.json").is_file() and not product_workspace(root):
         raise ValueError("Initialize the draft with /rgx-init before opening /rgx-ui.")
     if not (change / "spec.md").is_file():
         raise ValueError("Open the change first.")
@@ -186,13 +186,14 @@ def visual(root: Path, identifier: str, action: str, value: str | None, kit: Pat
     if action in {"render", "command"}:
         default = Path.home() / ".local/share/rigel-preview/node_modules/playwright"
         kit = kit or Path(os.environ.get("RIGEL_PLAYWRIGHT", str(default)))
+        args = ("visual", identifier, "render", "--root", str(root.resolve()), "--playwright", str(kit.resolve()))
+        if os.name == "nt":
+            command = "rigel.cmd " + " ".join("'" + arg.replace("'", "''") + "'" for arg in args)
+        else:
+            runner = "rigel" if os.environ.get("RIGEL_NPM_LAUNCHER") else str(ROOT / "bin/rigel")
+            command = shlex.join((runner, *args))
         if action == "command":
-            args = ("visual", identifier, "render", "--root", str(root.resolve()), "--playwright", str(kit.resolve()))
-            if os.name == "nt":
-                print("rigel.cmd", " ".join("'" + arg.replace("'", "''") + "'" for arg in args))
-            else:
-                runner = "rigel" if os.environ.get("RIGEL_NPM_LAUNCHER") else str(ROOT / "bin/rigel")
-                print(shlex.join((runner, *args)))
+            print(command)
             return 0
         if not (kit / "package.json").is_file():
             raise ValueError("Install the isolated Playwright toolkit or pass its module path. Run rigel preview-guide.")

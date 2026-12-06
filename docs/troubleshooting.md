@@ -33,7 +33,7 @@ Start with `rgx-status` at the app root, or at the parent of an uninitialized dr
 | Status or error | What to do |
 | --- | --- |
 | **No Rigel state** | Open the right app root or draft parent. For a new workspace, start `rgx-new` or `rgx-onboard`. |
-| **Draft still needs `rgx-spec`** | Finish the first spec beside the draft brief, then use `rgx-init`. |
+| **The next iteration cannot start** | Run `rgx-status`. Approve the current roadmap, resume the active iteration, or archive a required predecessor. Older drafts continue through the legacy import documented in the development guide. |
 | **Approval or plan is stale** | Review what changed. Rerun `rgx-spec <id>` or `rgx-plan <id>` as indicated. |
 | **Verification needs a clean source revision** | Inspect the working tree. Commit the intended application changes, then retry `rgx-verify <id>` from the top of the app's Git repository. |
 | **Verification failed** | Read `verify.log` in the change's report directory to see the failing command and where the run stopped. Fix the cause and rerun. |

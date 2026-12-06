@@ -57,14 +57,21 @@ The skills use the runner to create and check records. People approve the scope 
 
 | Operation | Runner interface |
 | --- | --- |
-| Seed a draft or phase document | `rigel prepare <kind> [id]` keeps existing edits. For new apps use `rigel prepare draft <slug> --root <parent>`. |
-| Scaffold or import a draft | `rigel init <profile> <destination> --draft <slug>` imports from the destination parent. Use `--parent <parent>` with `--draft` to default the folder to the slug. Omit `--draft` to scaffold directly. |
-| Present and record an adopted baseline | `rigel baseline`, then `rigel baseline --record <digest>` after explicit user approval of that version. |
-| Present and record a change specification | `rigel approval <id> --links`, then `rigel approval <id> --record <digest>` after explicit approval. The recorded digest must match the presented and current inputs. |
-| Record or recheck a completed phase | `rigel checkpoint <id> <stage> --record` or `--check`. Stages are `plan`, `review`, `accept`, and `handoff`. |
-| Track task progress | `rigel progress <id>` or `rigel progress <id> --set T1 complete`. Supported states are `pending`, `blocked`, and `complete`. |
+| Prepare a new app workspace | `rigel init --root <folder>`, then `rigel product new` and `rigel product brief`. |
+| Present and approve the roadmap | `rigel product roadmap`, `rigel roadmap`, then `rigel roadmap --record <digest>`. |
+| Select or start an iteration | `rigel context spec [id]`; subsequent context commands resolve the active iteration if the ID is omitted. |
+| Scaffold the app in place | `rigel scaffold [id]` in the first approved and planned iteration. |
+| Seed a phase document | `rigel prepare <kind> [id]` keeps existing edits. |
+| Present and record an adopted baseline | `rigel baseline`, then `rigel baseline --record <digest>` after explicit user approval. |
+| Approve the exact scope | `rigel approval <id> --links`, then `rigel approval <id> --record <digest>` after explicit approval. |
+| Record or recheck a completed phase | `rigel checkpoint <id> <stage> --record` or `--check`. Roadmap projects use `plan`, `implement`, `review`, and `accept`. Earlier projects also use the change-level `handoff` checkpoint. |
+| Track task progress | `rigel progress <id>` or `rigel progress <id> --set T1 complete`. |
+| Archive an accepted iteration | `rigel archive [id] --doc docs/<file>`. Supply each affected committed documentation path. |
+| Check and hand off the whole app | `rigel regression`, `rigel regression --record` after recording the product scenario results, `rigel product handoff`, `rigel product-handoff`, then `rigel product-handoff --record <digest>` after explicit final acceptance. |
 
-A plan checkpoint ties the design and stable task IDs to the approved scope. Review depends on current passing verification and completed verification notes. Present the passing review with `rigel present-acceptance <id>`. Acceptance binds that presentation to the reviewed revision and publishes the change's baseline under `.rigel/specs/changes/`. Handoff depends on acceptance. Use `rigel status` for the next applicable step after an input changes.
+Review depends on current passing verification and completed verification notes. Present the passing review with `rigel present-acceptance <id>`. Acceptance binds that decision to the reviewed revision and publishes the change's baseline under `.rigel/specs/changes/`. Archiving keeps that accepted revision visible across later commits. The final regression binds the current application revision to the approved roadmap and all archived iterations.
+
+Earlier parent drafts can still be imported with `rigel init <profile> <destination> --draft <slug>`. Use `--parent <parent>` with `--draft` to default the folder to the slug. Existing applications without a roadmap continue to use accepted change-level handoffs.
 
 ## Visual preview contract
 

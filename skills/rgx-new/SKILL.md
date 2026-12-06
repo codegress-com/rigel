@@ -1,14 +1,12 @@
 ---
 name: rgx-new
-description: Guide a person starting a new app through a short conversation to produce a reusable project brief.
+description: Start a short product conversation and write the first brief in the prepared workspace.
 ---
 
-# Start a project
+# Start the project brief
 
-Use when the user explicitly starts this phase. Find out who will create the app, how comfortable they are with technical choices, and what they want to control. Use product language by default. Offer more technical detail when it helps a decision. Ask about the user of the app, the first useful outcome, and target platforms. Ask about accounts, sensitive data, device features, integrations, or offline use only when the idea makes them relevant.
+Use when explicitly invoked. Run `rigel product new` at the workspace root. Use any information the user already gave. Assume Rigel will guide and carry out development. Infer the preferred technical depth from the conversation and speak in product language. If experience is unclear, begin in plain language.
 
-Record the chat language on the brief’s Conversation language line. Ask one consequential question at a time. Reuse earlier answers. If a preference is reversible, suggest a default and record the assumption. State why a choice matters when it changes the project's scope or risk.
+Ask one question at a time about the missing decision that would most change the first useful behavior or prevent a costly mistake. For example, ask who uses the app, what they need to do, or which device they have, only if the answer is still missing and material. A team of users is no reason to ask who will develop the app. Offer a reversible default for smaller choices. Leave branding, tooling, implementation, and a full discovery checklist for later phases.
 
-Keep the display name in the user’s language and record it on the `Display name:` line. Suggest a lowercase ASCII slug and use it as the default folder name under the chosen parent. Preserve explicit exclusions in the brief, offer a reversible default for unimportant choices, and keep the recap to scope, assumptions, and the next command. Run `rigel prepare draft <slug> --root <parent>` and complete `<parent>/.rigel/drafts/<slug>/brief.md`. Leave the specification and brand documents for their phases. A resumed conversation should reuse the existing draft.
-
-Summarize the intended outcome and assumptions. Point the user to the brief and suggest `/rgx-spec`. End this phase.
+Record the outcome, intended users, known boundaries, working preferences and conversation language in `.rigel/brief.md`. Use a working display name when the user has not supplied one. Surface the working name alongside the compact recap at the end. Suggest `/rgx-brief` and end this phase.

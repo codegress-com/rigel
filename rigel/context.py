@@ -3,7 +3,7 @@
 from pathlib import Path
 import shlex
 
-from .artifacts import CHANGE_FILES, completed_text, draft_path, state_path
+from .artifacts import CHANGE_FILES, completed_text, draft_path, product_workspace, state_path
 from .verification import revision
 from .workflow import next_action, review_context
 
@@ -18,7 +18,7 @@ def draft_action(draft: Path) -> str:
 
 def print_context(root: Path, phase: str, identifier: str | None) -> int:
     root = root.resolve()
-    if not state_path(root, "project.json").is_file():
+    if not state_path(root, "project.json").is_file() and not product_workspace(root):
         drafts = state_path(root, "drafts")
         if identifier is None or (phase == "ui" and not draft_path(root, identifier, "brief.md").is_file()):
             available = sorted(path.parent.name for path in drafts.glob("*/brief.md"))
@@ -46,6 +46,17 @@ def print_context(root: Path, phase: str, identifier: str | None) -> int:
                 break
     for name in dict.fromkeys(("spec.md", *CHANGE_FILES.get(phase, ()))):
         print(scope / name)
+    if product_workspace(root):
+        for sections in (("product", "detail.md"), ("product", "brand.md"),
+                         ("product", "roadmap.json"), ("product", "direction", "ui.md")):
+            path = state_path(root, *sections)
+            if path.is_file():
+                print(path)
+        item = scope / "roadmap-item.json"
+        if item.is_file():
+            print(item)
+        for path in sorted(state_path(root, "specs", "changes").glob("*.md")):
+            print(path)
     if phase == "review":
         for key, value in review_context(root, identifier).items():
             print(f"{key}: {value}")

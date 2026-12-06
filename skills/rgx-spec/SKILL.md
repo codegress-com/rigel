@@ -1,16 +1,15 @@
 ---
 name: rgx-spec
-description: Write or revise testable requirements, then obtain explicit approval of the final scope and visual references.
+description: Select, start or resume an iteration and obtain approval of its specification.
 ---
 
-# Specify the change
+# Specify the iteration
 
-Use only when invoked. Run `rigel context spec [id]` first. Use the displayed draft or change paths and move the conversation into the recorded language. Files and machine fields keep the repository language.
+Use only when invoked. Run `rigel context spec` with an ID only if the user names a specific iteration. In a roadmap workspace the runner selects the active iteration or the first ready item in approved order. If several are active, present the choices by title. Read the selected roadmap item, product brief, visual direction if present, and affected accepted specifications and code. Summarize the selected outcome and ask only the highest-impact missing question. If the iteration is already approved and no scope change was requested, report the current next action without reopening the approval. For an existing project without a roadmap, use `rigel context spec <new-slug>` for a new change or resume an existing ID. An earlier parent draft should finish its draft spec, then use its legacy import path.
 
-1. State the smallest useful behavior, preserved behavior and exclusions. Assign IDs to requirements and observable scenarios. Ask only the highest-impact missing question.
+1. State the smallest useful behavior, preserved behavior, and exclusions. Assign IDs to requirements and observable scenarios.
 2. Record one `Visual impact: required` or `Visual impact: none` line. For browser-local data use `Persistence: browser-local` and define reopen, malformed data including impossible dates, overlapping writes and failed writes.
-3. In a parent draft, save the spec, rerun `rigel context spec <draft-id>` and give its next action. Stop before asking for final approval or preparing UI. After initialization, use the actual imported change ID.
-4. In an initialized change, record `rigel visual <id> none` for explicitly nonvisual work. For a required preview use the recorded selection or explicit deferral from `/rgx-ui <id>`. Update the single Visual impact section and remove pending wording and old draft IDs.
-5. Run `rigel approval <id> --links`. Show the exact version, scope and artifact links. Save the output digest before asking for approval. After explicit approval, record the saved digest using `rigel approval <id> --record <digest>`. Re-present if anything changed.
+3. For nonvisual work run `rigel visual <id> none`. For visual work without a current selection or an explicitly approved deferral, stop and suggest `/rgx-ui <id>`. After that phase, incorporate the decision and resume this same skill. Keep the agreed shared UI direction as context.
+4. Run `rigel approval <id> --links`. Show the exact version, scope and artifact links. Save the shown digest and record it with `rigel approval <id> --record <digest>` only after explicit approval. Suggest `/rgx-plan`.
 
 End at the current manual step. A material scope or visual change returns here.

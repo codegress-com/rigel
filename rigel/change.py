@@ -4,7 +4,7 @@ import hashlib
 import re
 from pathlib import Path
 
-from .artifacts import NAME, completed_text, copy_template, state_path
+from .artifacts import NAME, completed_text, copy_template, product_workspace, state_path
 from .visual import require_visual_decision, visual_state
 
 
@@ -16,7 +16,7 @@ def one_change(root: Path, identifier: str) -> Path:
 
 def add_change(root: Path, identifier: str) -> int:
     path = one_change(root, identifier)
-    if not state_path(root, "project.json").is_file():
+    if not state_path(root, "project.json").is_file() and not product_workspace(root):
         raise ValueError("Initialize or adopt the project before opening a change.")
     path.mkdir(exist_ok=False, parents=True)
     copy_template("change", path / "spec.md")
@@ -46,7 +46,7 @@ def fingerprint(path: Path) -> str:
 
 def approval(root: Path, identifier: str, approved_digest: str | None, check: bool, links: bool = False) -> int:
     path = one_change(root, identifier)
-    if not state_path(root, "project.json").is_file():
+    if not state_path(root, "project.json").is_file() and not product_workspace(root):
         raise ValueError("Initialize or adopt the project before final approval.")
     if check:
         print(f"Approved inputs: {approved_fingerprint(path)}")

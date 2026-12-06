@@ -10,12 +10,13 @@ import subprocess
 import sys
 import tomllib
 
-from .artifacts import CHANGE_FILES, NAME, prepare, template_text
+from .artifacts import CHANGE_FILES, DIRECTION_ID, NAME, completed_text, prepare, state_path, template_text
 from .catalog import ROOT, catalog
 from .change import add_change, approval
 from .progress import STATES, progress, task_progress
+from . import product
 from .readiness import readiness, readiness_status
-from .visual import visual
+from .visual import visual, visual_impact
 from .project import adopt, create
 from .context import draft_action, print_context, source_recovery
 from .skills_install import install_skills
@@ -48,9 +49,11 @@ def self_check(mode: str) -> int:
 def status(root: Path) -> int:
     state = root / ".rigel"
     if not state.is_dir():
-        print("No Rigel state. Use the new-project or onboarding skill.")
+        print("No Rigel state. Use /rgx-init for a new app or /rgx-onboard for existing code.")
         return 0
     config = state / "project.json"
+    if product.managed(root):
+        return product_status(root, config)
     if not config.is_file():
         drafts = state / "drafts"
         for path in sorted(drafts.iterdir()) if drafts.is_dir() else ():
@@ -85,6 +88,44 @@ def status(root: Path) -> int:
     return 0
 
 
+def product_status(root: Path, config: Path) -> int:
+    print(f"Project: {root.resolve()}")
+    if config.is_file():
+        print(f"Profile: {json.loads(config.read_text(encoding='utf-8'))['profile']}")
+        print(f"Dependency readiness: {readiness_status(root)}")
+    next_step = product.product_next(root)
+    if next_step != "/rgx-spec":
+        print(f"Next: {next_step}")
+        return 0
+    active = []
+    remaining = []
+    for item in product.roadmap(root, check=True)["iterations"]:
+        identifier = item["id"]
+        closed = product.archive_receipt(root, identifier)
+        if closed:
+            print(f"  {identifier}: archived at {closed['revision']}")
+        elif state_path(root, "changes", identifier, "spec.md").is_file():
+            active.append(next_action(root, identifier))
+            print(f"  {identifier}: {active[-1]}")
+        else:
+            remaining.append(identifier)
+            print(f"  {identifier}: planned")
+    if active or remaining:
+        print("Next: " + (active[0] if len(active) == 1 else "/rgx-spec"))
+        return 0
+    try:
+        product.checked_regression(root)
+    except (OSError, ValueError, KeyError, TypeError):
+        print("Next: /rgx-regression")
+    else:
+        try:
+            product.product_handoff(root, None, check=True)
+        except (OSError, ValueError, KeyError, TypeError):
+            print("Next: /rgx-handoff")
+        else:
+            print("Product accepted and handed off.")
+    return 0
+
 def check_docs(root: Path) -> int:
     required = (
         "README.md", "CONTRIBUTING.md", "LICENSE",
@@ -107,11 +148,28 @@ def parser() -> argparse.ArgumentParser:
     commands.add_parser("doctor", help="Check shared tooling")
     self_scan = commands.add_parser("self-check", help="Check the dependency scope of the Rigel runner")
     self_scan.add_argument("mode", choices=("cve", "licenses"))
-    init = commands.add_parser("init", help="Create a project with an upstream generator")
-    init.add_argument("profile")
+    init = commands.add_parser("init", help="Prepare a workspace or scaffold an earlier draft")
+    init.add_argument("profile", nargs="?", help="Legacy direct scaffold profile")
+    init.add_argument("--root", type=Path, default=Path.cwd())
     init.add_argument("destination", type=Path, nargs="?")
     init.add_argument("--parent", type=Path, help="Create the app under this directory using the draft slug")
     init.add_argument("--draft", help="Import a project draft from the destination parent")
+    for name in ("product", "roadmap", "scaffold", "archive", "regression", "product-handoff"):
+        command = commands.add_parser(name)
+        command.add_argument("--root", type=Path, default=Path.cwd())
+        if name == "product":
+            command.add_argument("phase", choices=("new", "brief", "ui", "roadmap", "handoff"))
+        elif name in {"scaffold", "archive"}:
+            command.add_argument("id", nargs="?")
+            if name == "archive":
+                command.add_argument("--doc", action="append", default=[])
+        else:
+            options = command.add_mutually_exclusive_group()
+            options.add_argument("--check", action="store_true")
+            if name == "regression":
+                options.add_argument("--record", action="store_true")
+            else:
+                options.add_argument("--record", metavar="REVIEWED_DIGEST")
     onboard = commands.add_parser("onboard", help="Prepare Rigel files in an existing project")
     onboard.add_argument("root", type=Path, nargs="?", default=Path.cwd())
     for name in ("status", "check-docs"):
@@ -130,14 +188,14 @@ def parser() -> argparse.ArgumentParser:
     options.add_argument("--record", metavar="REVIEWED_DIGEST")
     options.add_argument("--check", action="store_true")
     phase = commands.add_parser("checkpoint", help="Check or record the current inputs to a completed phase")
-    phase.add_argument("id")
+    phase.add_argument("id", nargs="?")
     phase.add_argument("stage", choices=STAGES)
     phase.add_argument("--root", type=Path, default=Path.cwd())
     options = phase.add_mutually_exclusive_group(required=True)
     options.add_argument("--record", action="store_true")
     options.add_argument("--check", action="store_true")
     approve = commands.add_parser("approval", help="Inspect or record approved specification inputs")
-    approve.add_argument("id")
+    approve.add_argument("id", nargs="?")
     approve.add_argument("--root", type=Path, default=Path.cwd())
     approve.add_argument("--links", action="store_true")
     options = approve.add_mutually_exclusive_group()
@@ -154,11 +212,11 @@ def parser() -> argparse.ArgumentParser:
             command.add_argument("phase", choices=(*CHANGE_FILES, "init"))
             command.add_argument("id", nargs="?")
         elif action == "present-acceptance":
-            command.add_argument("id")
+            command.add_argument("id", nargs="?")
         else:
             command.add_argument("paths", nargs="+")
     task = commands.add_parser("progress", help="Read or update progress without editing the plan")
-    task.add_argument("id")
+    task.add_argument("id", nargs="?")
     task.add_argument("--root", type=Path, default=Path.cwd())
     task.add_argument("--set", nargs=2, metavar=("TASK", "STATE"))
     view = commands.add_parser("visual", help="Render, link, or record the visual decision")
@@ -175,7 +233,7 @@ def parser() -> argparse.ArgumentParser:
     storage.add_argument("--root", type=Path, default=Path.cwd())
     storage.add_argument("--playwright", type=Path)
     verify = commands.add_parser("verify", help="Run or check verification for an approved change")
-    verify.add_argument("id")
+    verify.add_argument("id", nargs="?")
     verify.add_argument("--root", type=Path, default=Path.cwd())
     verify.add_argument("--check", action="store_true")
     install = commands.add_parser("install-skills", help="Copy skills into an agent's skill directory")
@@ -183,6 +241,59 @@ def parser() -> argparse.ArgumentParser:
     install.add_argument("--dry-run", action="store_true")
     return args
 
+
+def iteration_id(root: Path, identifier: str | None) -> str:
+    if product.managed(root):
+        return product.select_iteration(root, identifier)
+    if identifier is not None:
+        return identifier
+    changes = [path.parent.name for path in state_path(root, "changes").glob("*/spec.md")]
+    if len(changes) == 1:
+        return changes[0]
+    raise ValueError("Choose an existing change by name; run rigel status to see its ID.")
+
+
+def open_context(root: Path, phase: str, identifier: str | None) -> int:
+    if product.managed(root):
+        if phase == "handoff":
+            raise ValueError("Use /rgx-handoff for the product after /rgx-regression.")
+        if phase == "ui" and (identifier == DIRECTION_ID or (identifier is None and product.product_next(root) == "/rgx-ui")):
+            return product.prepare_product(root, "ui")
+        identifier = product.select_iteration(root, identifier, open_new=phase == "spec")
+        gate(root, identifier, phase)
+    elif state_path(root, "project.json").is_file():
+        if phase == "spec" and identifier and not state_path(root, "changes", identifier, "spec.md").is_file():
+            if not NAME.fullmatch(identifier):
+                raise ValueError("Use a lowercase change slug.")
+            if state_path(root, "onboarding-baseline.md").is_file():
+                baseline(root, None, True)
+            add_change(root, identifier)
+        identifier = iteration_id(root, identifier)
+    return print_context(root, phase, identifier)
+
+
+def gate(root: Path, identifier: str, phase: str) -> None:
+    if phase == "handoff":
+        raise ValueError("Use /rgx-handoff for the product after /rgx-regression.")
+    if phase == "ui":
+        scope = state_path(root, "changes", identifier, "spec.md")
+        if visual_impact(completed_text(scope)) != "required":
+            raise ValueError("Record a required visual impact in /rgx-spec before opening /rgx-ui.")
+    elif phase == "plan":
+        try:
+            approval(root, identifier, None, True)
+        except (OSError, ValueError, KeyError) as error:
+            raise ValueError(f"Finish /rgx-spec {identifier} before planning. {error}") from error
+    elif phase in {"implement", "verify", "review", "accept"}:
+        prerequisite = {"implement": "plan", "verify": "implement", "review": "implement", "accept": "review"}[phase]
+        try:
+            checkpoint(root, identifier, prerequisite, False)
+        except (OSError, ValueError, KeyError) as error:
+            raise ValueError(f"Finish /rgx-{prerequisite} {identifier} first. {error}") from error
+        if phase in {"verify", "review", "accept"}:
+            revision(root.resolve())
+        if phase in {"review", "accept"}:
+            check_verification(root, identifier)
 
 def run(args: argparse.Namespace) -> int:
     match args.command:
@@ -205,42 +316,82 @@ def run(args: argparse.Namespace) -> int:
         case "check-docs":
             return check_docs(args.root)
         case "change":
+            if product.managed(args.root):
+                print(product.select_iteration(args.root, args.id, open_new=True))
+                return 0
             return add_change(args.root, args.id)
+        case "product":
+            return product.prepare_product(args.root, args.phase)
+        case "roadmap":
+            product.roadmap(args.root, args.record, args.check)
+            return 0
+        case "scaffold":
+            if not product.managed(args.root):
+                raise ValueError("Scaffold is for a new workspace prepared with /rgx-init.")
+            return product.scaffold(args.root, iteration_id(args.root, args.id))
+        case "archive":
+            identifier = args.id if args.id is not None else iteration_id(args.root, None)
+            return product.archive(args.root, identifier, args.doc)
+        case "regression":
+            return product.regression(args.root, args.check, args.record)
+        case "product-handoff":
+            return product.product_handoff(args.root, args.record, args.check)
         case "prepare":
+            if product.managed(args.root) and args.kind in CHANGE_FILES:
+                if args.kind == "ui" and args.id == DIRECTION_ID:
+                    product.prepare_product(args.root, "ui")
+                else:
+                    args.id = iteration_id(args.root, args.id)
+                    gate(args.root, args.id, args.kind)
             if args.kind == "verify":
                 revision(args.root.resolve())
             return prepare(args.root, args.kind, args.id)
         case "baseline":
             return baseline(args.root, args.record, args.check)
         case "checkpoint":
-            return checkpoint(args.root, args.id, args.stage, args.record)
+            return checkpoint(args.root, iteration_id(args.root, args.id), args.stage, args.record)
         case "approval":
-            return approval(args.root, args.id, args.record, args.check, args.links)
+            return approval(args.root, iteration_id(args.root, args.id), args.record, args.check, args.links)
         case "readiness":
             return readiness(args.root, args.check)
         case "context":
-            return print_context(args.root, args.phase, args.id)
+            return open_context(args.root, args.phase, args.id)
         case "present-acceptance":
-            return present_acceptance(args.root, args.id)
+            return present_acceptance(args.root, iteration_id(args.root, args.id))
         case "source-recovery":
             return source_recovery(args.root, args.paths)
         case "preview-guide":
             print(template_text("ui", "preview-guide.md"), end="")
             return 0
         case "progress":
-            return progress(args.root, args.id, *(args.set or (None, None)))
+            return progress(args.root, iteration_id(args.root, args.id), *(args.set or (None, None)))
         case "visual":
+            if product.managed(args.root) and args.id != DIRECTION_ID:
+                identifier = iteration_id(args.root, args.id)
+                if args.action != "none":
+                    gate(args.root, identifier, "ui")
             return visual(args.root, args.id, args.action, args.value, args.playwright, args.kind)
         case "storage-check":
             return run_storage(args.root, args.id, args.url, args.adapter, args.playwright)
         case "verify":
-            return check_verification(args.root, args.id) if args.check else run_verification(args.root, args.id)
+            identifier = iteration_id(args.root, args.id)
+            if product.managed(args.root):
+                gate(args.root, identifier, "verify")
+            return check_verification(args.root, identifier) if args.check else run_verification(args.root, identifier)
         case "install-skills":
             return install_skills(args.destination, args.dry_run)
         case "onboard":
             adopt(args.root)
             return 0
         case "init":
+            if args.profile is None:
+                if args.parent or args.draft:
+                    raise ValueError("A legacy draft import needs the stack profile.")
+                if product.managed(args.root):
+                    return status(args.root)
+                result = product.workspace(args.root)
+                print("Next: /rgx-new")
+                return result
             profiles = catalog()
             if args.profile not in profiles:
                 raise ValueError(f"Unknown stack: {args.profile}. Run rigel profiles.")

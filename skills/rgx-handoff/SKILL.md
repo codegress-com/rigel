@@ -1,12 +1,12 @@
 ---
 name: rgx-handoff
-description: Package the accepted source revision and build instructions for the team that will operate the application.
+description: Present the verified application for explicit final acceptance and hand off its source.
 ---
 
 # Hand off source
 
-Use when explicitly invoked. Start with `rigel context handoff <id>`. Run `rigel checkpoint <id> accept --check` and `rigel prepare handoff <id>`. Assemble a concise handoff around the accepted commit. Give a reproducible installation and build path through Make, artifact locations, tool and OS prerequisites, configuration variable names, data or migration steps, and links to application docs.
+Use when explicitly invoked. For a roadmap workspace, start with `rigel product handoff`; it checks the regression and returns the template and receipt. Verify that the product-level scenarios required by the brief were actually exercised against this revision. Prepare `.rigel/product/handoff.md` with the current Regression receipt, Target coverage, expected and actual product scenarios, source revision, Make setup, configuration names, migration or data instructions, documentation links and known limits. Keep secrets out of the handoff. Run `rigel product-handoff` and show the exact revision and evidence. Ask the user to accept the complete application. Only after explicit acceptance record the shown presentation digest with `rigel product-handoff --record <digest>`. For a material finding return to the roadmap and open a corrective iteration.
 
-Link the accepted behavior, review, verification and target coverage. Include existing limitations and remaining work outside the accepted scope. Confirm that these links refer to the current approved change and revision and that the handoff contains no secrets. Run `rigel checkpoint <id> handoff --record` when complete.
+For an earlier project or adopted code without a roadmap, use `rigel context handoff <id>`, check the change acceptance, prepare its handoff, and record it with `rigel checkpoint <id> handoff --record`.
 
 Return the source reference and handoff location. The output is for manual operation by the receiving team. End this phase.

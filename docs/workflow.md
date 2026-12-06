@@ -2,27 +2,43 @@
 
 [Home](../README.md) · [First app](user-guide.md#build-your-first-app) · [Troubleshooting](troubleshooting.md)
 
-## From scope to handoff
+## 1. Prepare the project
 
-![Follow the arrows from scope to approval, build, verification and independent review, acceptance, and handoff. Lime marks the two user decisions.](../assets/docs/change-workflow.svg)
+Run `/rgx-init` in the app folder and `/rgx-new` to record the first brief. Use `/rgx-brief` to describe the key journeys, then `/rgx-ui` to choose a shared visual direction when the app has an interface. Use `/rgx-roadmap` to approve the stack, ordered outcomes and dependencies.
 
-1. **Scope.** Use `rgx-spec <id>` to describe observable scenarios. For UI work, use `rgx-ui <id>` to compare three rendered options for a first design or redesign, or one for scoped work.
-2. **Approve.** Return to `rgx-spec <id>` and explicitly approve the presented spec and its visual decision.
-3. **Build.** Use `rgx-plan <id>` to map tasks to requirements, then `rgx-implement <id>` to build and commit locally.
-4. **Check.** Use `rgx-verify <id>` to check the required targets. Use `rgx-review <id>` to record an independent verdict for the same revision.
-5. **Accept.** Use `rgx-accept <id>` to review the agreed scenarios and explicitly accept the result. Rigel publishes the accepted behavior.
-6. **Hand off.** Use `rgx-handoff <id>` to give the receiving team the accepted revision, reproducible build instructions, and known limits.
+## 2. Deliver each iteration
 
-If a test or review finds an implementation issue, fix it and run verification and review again. If the agreed behavior or selected visuals change, return to `rgx-spec` for fresh approval and check the plan before implementing.
+Run `/rgx-spec` to resume the active iteration or open the first ready item in roadmap order. If several are active, select one by title. Its scope comes from the roadmap item, product brief, shared UI and accepted behavior. A later change can be added to the roadmap through a new approval.
+
+```mermaid
+flowchart TD
+  START["/rgx-spec · Select and specify the iteration"] --> VISUAL{"Does the change affect the interface?"}
+  VISUAL -->|Yes| UI["/rgx-ui · Review the concrete interaction"]
+  UI --> APPROVE["/rgx-spec · Approve the exact scope"]
+  VISUAL -->|No| APPROVE
+  APPROVE --> PLAN["/rgx-plan"]
+  PLAN --> BUILD["/rgx-implement"]
+  BUILD --> VERIFY["/rgx-verify"]
+  VERIFY --> REVIEW["/rgx-review"]
+  VERIFY -->|Fix implementation| BUILD
+  REVIEW -->|Fix implementation| BUILD
+  REVIEW --> ACCEPT["/rgx-accept"]
+  ACCEPT --> ARCHIVE["/rgx-archive · Retain evidence and update docs"]
+  ARCHIVE -->|More planned work| START
+  ARCHIVE -->|Roadmap complete| FINAL["/rgx-regression → /rgx-handoff"]
+```
+
+The first implementation scaffolds the app in place. Each implementation ends with a committed revision. Verification and independent review bind to that revision and the approved scope. Return to the spec after a material scope change. The runner preserves the accepted iteration and its archived revision while you work on the next one.
+
+## 3. Verify and hand off the whole application
+
+Run `/rgx-regression` after the agreed iterations are archived. Check the key end-to-end paths across the current product. Failures can become corrective roadmap items. Use `/rgx-handoff` to present the current revision, results and limits for explicit product acceptance. The receiving team gets source and operating instructions.
 
 ## Where Rigel keeps your work
 
-- **Before initialization** — Find the brief under `<parent>/.rigel/drafts/<slug>/`.
-- **Run or configure the app** — Start with the app's `README.md`, `Makefile`, and `docs/`. The `.rigel/project.json` file contains commands and inventory settings. Read `.rigel/engineering.md` and the stack guide when present.
-- **Find accepted behavior** — Look under `.rigel/specs/` for the adopted baseline or under `.rigel/specs/changes/` for accepted changes.
-- **Resume or hand off a change** — Open `.rigel/changes/<id>/` for the proposal, previews, plan, review, and `handoff.md`.
-- **Check the evidence** — Find `verify.log` and `verification.json` under `.rigel/reports/<id>/`. The readiness result is in `.rigel/reports/readiness/`.
-
-Generated projects ignore local report contents in Git. Share the relevant evidence separately when a reviewer or receiving team works from a different checkout.
+- **Product decisions** — `.rigel/brief.md` and `.rigel/product/` contain the briefs, shared visual direction, roadmap and final handoff.
+- **Open work and accepted behavior** — `.rigel/changes/<id>/` contains the specification, plan and review. Published specifications are under `.rigel/specs/`. Closure records are under `.rigel/archive/`.
+- **Verification output** — Find the change logs under `.rigel/reports/<id>/` and final regression output under `.rigel/reports/_product/`. Share local reports separately when reviewers use another checkout.
+- **Application documentation** — Use the app's `README.md`, `Makefile` and `docs/`. Rigel places app code and user documentation in the ordinary project tree.
 
 [Technical workflow specification](../.rigel/specs/workflow.md) · [Runner and evidence reference](development.md)
