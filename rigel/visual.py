@@ -9,8 +9,9 @@ from pathlib import Path
 import struct
 import subprocess
 from urllib.parse import urlparse
+import zipfile
 
-from .artifacts import change_path, completed_text, product_workspace, state_path
+from .artifacts import NAME, change_path, completed_text, product_workspace, state_path
 from .catalog import ROOT
 
 
@@ -41,6 +42,51 @@ def visual_impact(specification: str) -> str | None:
     if len(fields) != len(values) or len(values) > 1:
         raise ValueError("Record one Visual impact field with required or none.")
     return values[0].lower() if values else None
+
+
+def ui_targets(specification: str) -> set[str]:
+    fields = [line.partition(":")[2] for line in specification.splitlines() if line.startswith("UI targets:")]
+    targets = [target.strip() for target in fields[0].split(",")] if fields else []
+    if len(fields) > 1 or any(not NAME.fullmatch(target) for target in targets) or len(set(targets)) != len(targets):
+        raise ValueError("List distinct UI targets as comma-separated slugs, for example desktop, narrow.")
+    return set(targets)
+
+
+def require_implemented_ui(scope: Path, specification: str) -> None:
+    if visual_impact(specification) != "required":
+        return
+    root = scope / "implemented-ui"
+    coverage = root / "coverage.json"
+    if root.resolve() != root or not coverage.is_file() or coverage.is_symlink():
+        raise ValueError("Record implemented UI evidence in implemented-ui/coverage.json before review.")
+    data = json.loads(coverage.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not data or any(not NAME.fullmatch(key) or not isinstance(value, str)
+                                                     for key, value in data.items()):
+        raise ValueError("Map each UI target to its screenshot or browser trace in coverage.json.")
+    missing = ui_targets(specification) - data.keys()
+    if missing:
+        raise ValueError(f"Missing implemented UI evidence for: {', '.join(sorted(missing))}.")
+    if len(set(data.values())) != len(data):
+        raise ValueError("Capture distinct evidence for each implemented UI target.")
+    captures = set()
+    for name in data.values():
+        path = preview_file(root, name)
+        with path.open("rb") as file:
+            header = file.read(24)
+        screenshot = (path.suffix == ".png" and len(header) == 24
+                      and header[:16] == b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR"
+                      and all(struct.unpack(">II", header[16:24])))
+        trace = False
+        if path.suffix == ".zip" and zipfile.is_zipfile(path):
+            with zipfile.ZipFile(path) as archive:
+                trace = any(entry.endswith("trace.trace") for entry in archive.namelist())
+        if not (screenshot or trace):
+            raise ValueError(f"Capture a PNG or Playwright trace for implemented UI evidence: {name}.")
+        with path.open("rb") as file:
+            captures.add(hashlib.file_digest(file, "sha256").hexdigest())
+    if len(captures) != len(data):
+        raise ValueError("The implemented UI evidence is identical across targets.")
+
 
 
 def preview_plan(change: Path) -> dict:

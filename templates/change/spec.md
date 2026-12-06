@@ -16,6 +16,8 @@
 
 <!-- rigel:required Record Visual impact: required or Visual impact: none on one line. For visual work link the chosen direction or explicit deferral and describe the states that affect acceptance. -->
 
+<!-- For visual work list the agreed proof targets on a UI targets: desktop, narrow line when specific targets matter. -->
+
 ## Constraints and open decisions
 
 <!-- For browser-local user data record Persistence: browser-local and define reopening, malformed values, overlapping writes and write failures. -->

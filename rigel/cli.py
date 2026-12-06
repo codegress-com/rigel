@@ -14,6 +14,7 @@ from .artifacts import CHANGE_FILES, DIRECTION_ID, NAME, completed_text, prepare
 from .catalog import ROOT, catalog
 from .change import add_change, approval
 from .progress import STATES, progress, task_progress
+from .preflight import profile_preflight
 from . import product
 from .readiness import readiness, readiness_status
 from .visual import visual, visual_impact
@@ -154,6 +155,11 @@ def parser() -> argparse.ArgumentParser:
     init.add_argument("destination", type=Path, nargs="?")
     init.add_argument("--parent", type=Path, help="Create the app under this directory using the draft slug")
     init.add_argument("--draft", help="Import a project draft from the destination parent")
+    starter = commands.add_parser("profile-preflight", help="Resolve and check a starter before roadmap approval")
+    starter.add_argument("profile")
+    starter.add_argument("--root", type=Path, default=Path.cwd())
+    starter.add_argument("--allow-license", action="append", default=[], metavar="SPDX_ID")
+    starter.add_argument("--reason")
     for name in ("product", "roadmap", "scaffold", "archive", "regression", "product-handoff"):
         command = commands.add_parser(name)
         command.add_argument("--root", type=Path, default=Path.cwd())
@@ -257,7 +263,7 @@ def open_context(root: Path, phase: str, identifier: str | None) -> int:
     if product.managed(root):
         if phase == "handoff":
             raise ValueError("Use /rgx-handoff for the product after /rgx-regression.")
-        if phase == "ui" and (identifier == DIRECTION_ID or (identifier is None and product.product_next(root) == "/rgx-ui")):
+        if phase == "ui" and (identifier == DIRECTION_ID or (identifier is None and product.defaults_to_project_ui(root))):
             return product.prepare_product(root, "ui")
         identifier = product.select_iteration(root, identifier, open_new=phase == "spec")
         gate(root, identifier, phase)
@@ -322,6 +328,8 @@ def run(args: argparse.Namespace) -> int:
             return add_change(args.root, args.id)
         case "product":
             return product.prepare_product(args.root, args.phase)
+        case "profile-preflight":
+            return profile_preflight(args.root, args.profile, args.allow_license, args.reason)
         case "roadmap":
             product.roadmap(args.root, args.record, args.check)
             return 0
