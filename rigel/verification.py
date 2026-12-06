@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -22,6 +23,9 @@ SOURCE_SCOPE = (
     ":(top,exclude,glob).rigel/specs/**",
     ":(top,exclude,glob).rigel/changes/**",
     ":(top,exclude,glob).rigel/reports/**",
+    ":(top,exclude,glob).rigel/product/**",
+    ":(top,exclude,glob).rigel/archive/**",
+    ":(top,exclude).rigel/brief.md",
 )
 
 
@@ -72,11 +76,11 @@ def write_report(destination: Path, data: dict) -> None:
             temporary.unlink(missing_ok=True)
 
 
-def run_verification(root: Path, identifier: str) -> int:
+def run_verification(root: Path, identifier: str, inputs: Callable[[], str] | None = None) -> int:
     root = root.resolve()
-    change = one_change(root, identifier)
+    current_inputs = inputs or (lambda: approved_fingerprint(one_change(root, identifier)))
     commit = revision(root)
-    specification = approved_fingerprint(change)
+    specification = current_inputs()
     report, log, lock = report_paths(root, identifier)
     report.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -105,7 +109,7 @@ def run_verification(root: Path, identifier: str) -> int:
                 COMMAND, cwd=root, env=environment, stdout=output, stderr=subprocess.STDOUT, check=False,
             )
         try:
-            unchanged = revision(root) == commit and approved_fingerprint(change) == specification
+            unchanged = revision(root) == commit and current_inputs() == specification
         except ValueError:
             unchanged = False
         exit_code = result.returncode
@@ -146,9 +150,9 @@ def run_verification(root: Path, identifier: str) -> int:
         lock.rmdir()
 
 
-def verification_snapshot(root: Path, identifier: str) -> tuple[dict, bytes]:
+def verification_snapshot(root: Path, identifier: str, inputs: Callable[[], str] | None = None) -> tuple[dict, bytes]:
     root = root.resolve()
-    change = one_change(root, identifier)
+    current_inputs = inputs or (lambda: approved_fingerprint(one_change(root, identifier)))
     report, log, lock = report_paths(root, identifier)
     if lock.exists():
         raise ValueError("A verification run is still in progress. Check again after it completes.")
@@ -160,7 +164,7 @@ def verification_snapshot(root: Path, identifier: str) -> tuple[dict, bytes]:
         raise ValueError("The verification record is invalid. Run verification again.")
     if data.get("passed") is not True or data.get("exit_code") != 0 or data.get("source_unchanged") is not True:
         raise ValueError(data.get("evidence_error") or "The last verification did not pass. Review the Makefile output.")
-    if data.get("commit") != revision(root) or data.get("approved_spec_sha256") != approved_fingerprint(change):
+    if data.get("commit") != revision(root) or data.get("approved_spec_sha256") != current_inputs():
         raise ValueError("Verification is stale for this revision or specification. Run verification again.")
     if not log.is_file() or data.get("log_sha256") != digest_file(log):
         raise ValueError("The recorded Makefile output is missing or changed. Run verification again.")

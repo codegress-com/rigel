@@ -9,4 +9,4 @@ Use when explicitly invoked. Start with `rigel context accept <id>`. Run `rigel 
 
 Record acceptance only when the user explicitly accepts the presented revision. If they decline, record the stated reason and route to the relevant phase. Otherwise fill `acceptance.md` with the decision, revision, and evidence, and set exactly one `Decision: accepted` field. Record Revision, Presentation, Accepted by and Target coverage as separate fields. If the receipt changed, present the reviewed revision again. In `baseline.md`, record enduring behavior and link the requirements this change supersedes. Run `rigel checkpoint <id> accept --record` to publish the accepted baseline in `.rigel/specs/changes/`.
 
-Show the acceptance and baseline locations. Suggest `/rgx-handoff <id>` and end this phase.
+Show the acceptance and baseline locations. In a roadmap workspace suggest `/rgx-archive <id>`. For a project without a roadmap suggest `/rgx-handoff <id>`. End this phase.

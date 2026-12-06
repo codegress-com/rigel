@@ -5,7 +5,7 @@ description: Translate an approved Rigel specification into a small implementati
 
 # Plan the change
 
-Use when explicitly invoked. Start with `rigel context plan <id>`. Run `rigel approval <id> --check`, then `rigel prepare plan <id>`. Read the approved spec and visual materials, applicable `AGENTS.md`, `.rigel/engineering.md`, and relevant stack guidance. Inspect only the code touched by the requirements and the boundaries it crosses.
+Use when explicitly invoked. Start with `rigel context plan <id>`. Run `rigel approval <id> --check`, then `rigel prepare plan <id>`. Read the approved spec and visual materials, applicable `AGENTS.md`, `.rigel/engineering.md`, and relevant stack guidance. Inspect only the code touched by the requirements and the boundaries it crosses. When the application has not been scaffolded, scope the plan against the approved roadmap profile and use `rigel guide <profile>`.
 
 In `design.md`, trace one normal path and one material failure through the concrete entry point, owning feature, data boundary and visible result. Use the stack AGENTS map for placement and keep small features compact. Add permission, migration or concurrency details when the change crosses those boundaries. For UI, name the existing atoms, new feature compositions and responsive or platform states that need evidence.
 

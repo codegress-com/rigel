@@ -7,6 +7,7 @@ import re
 from .catalog import ROOT
 
 NAME = re.compile(r"[a-z][a-z0-9-]{0,62}")
+DIRECTION_ID = "project-direction"
 
 CHANGE_FILES = {
     "spec": ("spec.md",),
@@ -21,11 +22,21 @@ CHANGE_FILES = {
 
 
 def state_path(root: Path, *parts: str) -> Path:
-    path = root.resolve().joinpath(".rigel", *parts)
-    if path.resolve() != path or path.is_symlink():
+    state = root.resolve() / ".rigel"
+    path = state.joinpath(*parts)
+    if not path.is_relative_to(state) or path.resolve() != path or path.is_symlink():
         raise ValueError(f"Workflow paths must be local and use regular files: {path}")
     return path
 
+
+def product_workspace(root: Path) -> bool:
+    return state_path(root, "product", "workspace.json").is_file()
+
+
+def change_path(root: Path, identifier: str) -> Path:
+    if identifier == DIRECTION_ID and product_workspace(root):
+        return state_path(root, "product", "direction")
+    return state_path(root, "changes", identifier)
 
 def template_text(group: str, name: str) -> str:
     return (ROOT / "templates" / group / name).read_text(encoding="utf-8")
@@ -66,17 +77,16 @@ def prepare(root: Path, kind: str, identifier: str | None) -> int:
     else:
         if not identifier or not NAME.fullmatch(identifier):
             raise ValueError("Supply a valid change ID.")
-        path = state_path(root, "changes", identifier)
-        if kind == "ui" and not state_path(root, "project.json").is_file():
+        path = change_path(root, identifier)
+        if kind == "ui" and not (state_path(root, "project.json").is_file() or product_workspace(root)):
             raise ValueError("Initialize the draft with /rgx-init before opening /rgx-ui.")
         if not (path / "spec.md").is_file():
             raise ValueError(f"Open the change first: rigel change {identifier}")
-        documents = [("change", state_path(root, "changes", identifier, name))
-                     for name in CHANGE_FILES[kind]]
+        documents = [("change", path / name) for name in CHANGE_FILES[kind]]
 
-    for group, path in documents:
-        result = "Created" if copy_template(group, path) else "Existing"
-        print(f"{result}: {path.relative_to(root.resolve())}")
+    for group, document in documents:
+        result = "Created" if copy_template(group, document) else "Existing"
+        print(f"{result}: {document.relative_to(root.resolve())}")
     if kind == "review":
         note = state_path(root, "changes", identifier, "review.md")
         content = note.read_bytes()
@@ -90,9 +100,12 @@ def prepare(root: Path, kind: str, identifier: str | None) -> int:
             except FileExistsError:
                 pass
     if kind == "ui":
-        state_path(root, "changes", identifier, "ui").mkdir(exist_ok=True)
+        ui = path / "ui"
+        if ui.resolve() != ui:
+            raise ValueError("The preview directory must stay inside the workflow scope.")
+        ui.mkdir(exist_ok=True)
         for name in ("preview-plan.json", "preview-guide.md"):
-            copy_template("ui", state_path(root, "changes", identifier, "ui", name))
+            copy_template("ui", ui / name)
     return 0
 
 

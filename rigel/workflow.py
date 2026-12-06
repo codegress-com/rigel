@@ -4,15 +4,17 @@ import hashlib
 import json
 from pathlib import Path
 
-from .artifacts import completed_text, state_path
+from .artifacts import completed_text, product_workspace, state_path
 from .change import approved_fingerprint, one_change
 from .verification import digest_file, revision, verification_snapshot, write_report
 from .visual import require_visual_decision, visual_impact, visual_state
 from .storage import STORAGE_CASES
+from .progress import task_progress
 
-STAGES = ("plan", "review", "accept", "handoff")
+STAGES = ("plan", "implement", "review", "accept", "handoff")
 DOCUMENTS = {
     "plan": ("design.md", "tasks.md"),
+    "implement": ("implementation.md",),
     "review": ("verification.md", "review.md"),
     "accept": ("acceptance.md", "baseline.md"),
     "handoff": ("handoff.md",),
@@ -106,6 +108,16 @@ def phase_inputs(root: Path, identifier: str, stage: str) -> dict:
             if visual.is_file():
                 completed_text(visual)
             inputs = {"approved_spec_sha256": approved_fingerprint(change)}
+        elif current == "implement":
+            commit = revision(root.resolve())
+            baseline = state_path(root, "changes", identifier, "start-revision.json")
+            if baseline.is_file() and json.loads(baseline.read_text(encoding="utf-8"))["revision"] == commit:
+                raise ValueError("Commit the iteration's implementation before recording it.")
+            inputs = {"plan_sha256": prior_record("plan"), "revision": commit}
+            if product_workspace(root):
+                incomplete = [task for task, status in task_progress(change).items() if status != "complete"]
+                if incomplete:
+                    raise ValueError(f"Complete the planned tasks first: {', '.join(incomplete)}.")
         elif current == "review":
             context = review_context(root, identifier)
             visuals = state_path(root, "changes", identifier, "implemented-ui")
@@ -135,6 +147,8 @@ def phase_inputs(root: Path, identifier: str, stage: str) -> dict:
                 "verification_sha256": context["Verification receipt"],
                 "implemented_ui_sha256": visual_hashes,
             }
+            if product_workspace(root):
+                inputs["implementation_sha256"] = prior_record("implement")
         else:
             previous = "review" if current == "accept" else "accept"
             inputs = {f"{previous}_sha256": prior_record(previous)}
@@ -172,6 +186,8 @@ def phase_inputs(root: Path, identifier: str, stage: str) -> dict:
 
 
 def checkpoint(root: Path, identifier: str, stage: str, record: bool) -> int:
+    if stage == "handoff" and product_workspace(root):
+        raise ValueError("Archive the iteration with /rgx-archive. Hand off the product after /rgx-regression.")
     expected = phase_inputs(root, identifier, stage)
     path = state_path(root, "changes", identifier, f"{stage}.json")
     if record:
@@ -189,13 +205,21 @@ def checkpoint(root: Path, identifier: str, stage: str, record: bool) -> int:
 
 def next_action(root: Path, identifier: str) -> str:
     change = one_change(root, identifier)
+    managed = product_workspace(root)
     for stage, action in (("approval", "/rgx-spec"), ("plan", "/rgx-plan"),
                           ("verification", "/rgx-verify"), ("review", "/rgx-review"),
                           ("accept", "/rgx-accept"), ("handoff", "/rgx-handoff")):
+        if stage == "handoff" and managed:
+            return f"/rgx-archive {identifier}"
         try:
             if stage == "approval":
                 approved_fingerprint(change)
             elif stage == "verification":
+                if managed:
+                    try:
+                        check_record(root, identifier, "implement", phase_inputs(root, identifier, "implement"))
+                    except (OSError, ValueError, KeyError) as error:
+                        return f"/rgx-implement {identifier} ({error})"
                 revision(root.resolve())
                 verification_snapshot(root, identifier)
                 completed_text(change / "verification.md")

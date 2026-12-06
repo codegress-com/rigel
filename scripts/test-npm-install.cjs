@@ -52,6 +52,13 @@ try {
   for (const profile of ["web/nextjs", "mobile/expo", "desktop/tauri"]) assert.ok(profiles.includes(profile));
   run([launcher, "prepare", "draft", "first-app", "--root", workspace]);
   assert.ok(existsSync(join(workspace, ".rigel", "drafts", "first-app", "brief.md")));
+  const product = join(temp, "product workspace");
+  mkdirSync(product);
+  assert.match(run([launcher, "init", "--root", product]).stdout, /rgx-new/);
+  assert.ok(existsSync(join(product, ".rigel", "brief.md")));
+  assert.ok(!existsSync(join(product, ".rigel", "project.json")));
+  assert.ok(existsSync(join(skillsRoot, ".agents", "skills", "rgx-roadmap", "SKILL.md")));
+  assert.ok(!existsSync(join(skillsRoot, ".agents", "skills", "rgx-change", "SKILL.md")));
   const singleAgent = join(temp, "claude only");
   run([launcher, "setup", "--skills-only", "--agent", "claude", "--skills-root", singleAgent]);
   assert.ok(!existsSync(join(singleAgent, ".agents")));

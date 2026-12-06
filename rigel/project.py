@@ -152,7 +152,7 @@ def apply_scaffold_files(root: Path, profile_root: Path, profile: dict) -> None:
         package_file.write_text(json.dumps(package, indent=2) + "\n", encoding="utf-8")
 
 
-def create(dest: Path, profile: dict, draft_id: str | None = None) -> None:
+def create(dest: Path, profile: dict, draft_id: str | None = None, *, display_name: str | None = None) -> None:
     dest = dest.parent.resolve() / dest.name
     if not NAME.fullmatch(dest.name):
         raise ValueError("Use a lowercase project slug, for example sample-app.")
@@ -204,7 +204,7 @@ def create(dest: Path, profile: dict, draft_id: str | None = None) -> None:
         guidance = (profile_root / "AGENTS.md").read_text(encoding="utf-8")
         display_name = next((line.removeprefix("Display name:").strip()
                              for line in inputs.get("brief.md", "").splitlines()
-                             if line.startswith("Display name:")), None)
+                             if line.startswith("Display name:")), display_name)
         configure(generated, config, guidance, adopted=False, display_name=display_name)
         if inputs:
             state = generated / ".rigel"
