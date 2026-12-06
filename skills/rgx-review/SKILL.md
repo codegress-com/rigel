@@ -12,3 +12,5 @@ Read task status with `rigel progress <id>`. Use the current report for the revi
 Record the reviewer and findings in `review.md` with one field each for Revision, Approved specification, Verification receipt and Reviewer. Use context output for the exact hashes. Preserve prior findings while making the current disposition explicit. For visual changes compare desktop and narrow implementation evidence with the selected reference, and check browser-local storage tests when specified. Use `Decision: changes-requested` for blocking findings and `Decision: incomplete` when required review inputs are missing. Route implementation defects back to `/rgx-implement`, and spec changes back to `/rgx-spec`. When the independent conclusion is a pass, set `Decision: pass` and run `rigel checkpoint <id> review --record`.
 
 Summarize the findings and suggest `/rgx-accept <id>` for a current passing review. End this phase.
+
+Check implemented UI coverage for all target slugs in the approved spec. A deferred concept preview still requires evidence of the real implemented UI. Inspect the screenshots or trace before reporting a pass.

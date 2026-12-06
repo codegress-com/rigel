@@ -12,6 +12,8 @@ from unittest.mock import patch
 
 from rigel.catalog import catalog
 from rigel.cli import main
+from rigel.preflight import profile_digest, scaffold_name
+from rigel.verification import digest_file
 from rigel.workflow import review_context
 
 
@@ -22,6 +24,13 @@ class ProductWorkflowTests(unittest.TestCase):
         self.root = Path(directory.name).resolve()
         self.state = self.root / ".rigel"
         self.product = self.state / "product"
+        self.profile = catalog()["web/nextjs"].copy()
+        self.profile.update(generator=[sys.executable, "-c",
+                                       "from pathlib import Path; import sys; Path(sys.argv[1]).mkdir()", "{name}"],
+                            scaffold_files=[], dev_dependencies={}, lockfiles=["pnpm-lock.yaml"])
+        current = patch("rigel.product.catalog", return_value={"web/nextjs": self.profile})
+        current.start()
+        self.addCleanup(current.stop)
 
     def run_cli(self, *args, exit_code=0, root_flag=True):
         stdout, stderr = io.StringIO(), io.StringIO()
@@ -56,7 +65,26 @@ class ProductWorkflowTests(unittest.TestCase):
         self.save(".rigel/product/detail.md", f"Product UI: {'required' if ui_enabled else 'none'}\n")
         self.save(".rigel/product/brand.md", "Use the existing garden identity.")
 
+    def seed_preflight(self, passed=True):
+        base = self.product / "preflight/web/nextjs"
+        reports = base / "reports"
+        reports.mkdir(parents=True, exist_ok=True)
+        for name in ("licenses.json", "cve.json", "result.json"):
+            (reports / name).write_text("{}")
+        lock = base / "inventories/pnpm-lock.yaml"
+        lock.parent.mkdir(exist_ok=True)
+        lock.write_text("lockfileVersion: 9.0\n")
+        inventory = {"pnpm-lock.yaml": digest_file(lock)}
+        (base / "result.json").write_text(json.dumps({
+            "schema": 1, "profile": "web/nextjs", "profile_sha256": profile_digest(self.profile),
+            "app_name": scaffold_name(self.root), "allowed_licenses": ["MIT"],
+            "additions": [], "rationale": None, "inventories": inventory, "passed": passed,
+            "inputs": {"allowed_licenses": ["MIT"], "dependency_free": None, "inputs_sha256": inventory},
+            "reports": {path.name: digest_file(path) for path in reports.iterdir()},
+        }))
+
     def approve_roadmap(self, items=None):
+        self.seed_preflight()
         if items is None:
             items = [
                 {"id": "reserve", "title": "Reserve", "outcome": "Reserve an available slot.", "depends_on": []},
@@ -105,15 +133,12 @@ class ProductWorkflowTests(unittest.TestCase):
         self.assertIn("spec.md", self.run_cli("scaffold", "reserve", exit_code=2))
         self.plan("reserve")
 
-        fixture_profile = catalog()["web/nextjs"].copy()
-        fixture_profile.update(generator=[sys.executable, "-c",
-                                          "from pathlib import Path; import sys; Path(sys.argv[1]).mkdir()", "{name}"],
-                               scaffold_files=[], dev_dependencies={}, lockfiles=[])
-        with patch("rigel.product.catalog", return_value={"web/nextjs": fixture_profile}):
-            self.run_cli("scaffold")
-            self.run_cli("scaffold")
+        self.run_cli("scaffold")
+        self.run_cli("scaffold")
         self.assertIn("Garden rota", (self.root / "README.md").read_text())
         config = json.loads((self.state / "project.json").read_text())
+        (self.root / "pnpm-lock.yaml").unlink()
+        config["lockfiles"] = []
         config["dependency_free"] = "Synthetic application."
         config["test_patterns"] = ["tests/behavior.sh"]
         self.save(".rigel/project.json", json.dumps(config))
@@ -163,11 +188,57 @@ class ProductWorkflowTests(unittest.TestCase):
         digest = shown.splitlines()[-1].split()[-1]
         self.run_cli("product-handoff", "--record", digest)
         self.assertIn("Product accepted and handed off", self.status())
+        log = self.state / "reports/reserve/verify.log"
+        backup = log.with_name("verify-backup.log")
+        log.rename(backup)
+        try:
+            self.assertIn("Archived evidence is missing for reserve", self.run_cli("product-handoff", "--check", exit_code=2))
+        finally:
+            backup.rename(log)
+        self.run_cli("product-handoff", "--check")
         notes = self.product / "regression.md"
         notes.write_text(notes.read_text() + "Additional observed scenario.\n")
         self.run_cli("regression", "--record")
         self.assertIn("record explicit final acceptance", self.run_cli("product-handoff", "--check", exit_code=2))
 
+
+    def test_roadmap_requires_verified_starter_evidence_before_a_scaffold(self):
+        self.brief()
+        self.run_cli("product", "roadmap")
+        self.save(".rigel/product/roadmap.json", json.dumps({"profile": "web/nextjs", "iterations": [
+            {"id": "reserve", "title": "Reserve", "outcome": "Reserve an available slot.", "depends_on": []}
+        ]}))
+        self.assertIn("rigel profile-preflight web/nextjs", self.run_cli("roadmap", exit_code=2))
+        self.seed_preflight(passed=False)
+        self.assertIn("starter preflight is blocked", self.run_cli("roadmap", exit_code=2))
+        self.seed_preflight()
+        digest = self.run_cli("roadmap").split()[-1]
+        self.run_cli("roadmap", "--record", digest)
+        (self.product / "preflight/web/nextjs/reports/licenses.json").unlink()
+        self.assertIn("evidence changed", self.run_cli("context", "spec", exit_code=2))
+        self.assertFalse((self.root / "package.json").exists())
+
+    def test_access_assumption_blocks_scope_approval(self):
+        self.brief()
+        self.approve_roadmap()
+        self.run_cli("context", "spec")
+        self.save(".rigel/changes/reserve/spec.md", "Visual impact: none\n")
+        self.run_cli("visual", "reserve", "none")
+        decisions = [
+            {"id": "booking-access", "category": "access", "status": "assumed",
+             "statement": "Anyone with the URL can book.", "applies_to": ["reserve"]},
+            {"id": "mobile-privacy", "category": "privacy", "status": "open",
+             "statement": "Decide location data retention.", "applies_to": ["cancel"]},
+        ]
+        self.save(".rigel/product/decisions.json", json.dumps({"decisions": decisions}))
+        self.assertIn("booking-access", self.run_cli("approval", "reserve", exit_code=2))
+        decisions[0].update(status="confirmed", statement="Only owners of an invitation can book.")
+        self.save(".rigel/product/decisions.json", json.dumps({"decisions": decisions}))
+        digest = self.run_cli("approval", "reserve").strip()
+        self.run_cli("approval", "reserve", "--record", digest)
+        decisions[0]["statement"] = "Only signed-in volunteers can book."
+        self.save(".rigel/product/decisions.json", json.dumps({"decisions": decisions}))
+        self.assertIn("require user approval", self.run_cli("approval", "reserve", "--check", exit_code=2))
 
     def test_without_id_requires_a_choice_if_two_iterations_are_active(self):
         self.brief()
@@ -192,6 +263,7 @@ class ProductWorkflowTests(unittest.TestCase):
         self.run_cli("visual", "project-direction", "pending", "--kind", "first")
         self.assertIn("decision is pending", self.run_cli("product", "roadmap", exit_code=2))
         self.run_cli("visual", "project-direction", "deferred", "User approved validating the native UI on device.")
+        self.assertIn("Project visual decision: deferred", self.run_cli("context", "ui"))
         self.approve_roadmap()
         self.assertIn("/rgx-spec", self.status())
         self.save(".rigel/product/brand.md", "Changed palette.")

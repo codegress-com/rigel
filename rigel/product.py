@@ -7,11 +7,13 @@ import json
 from pathlib import Path
 import tempfile
 
+from .archive import retained_evidence
 from .artifacts import DIRECTION_ID, NAME, completed_text, copy_template, product_workspace as managed, state_path
 from .catalog import catalog
+from .preflight import checked_preflight, copy_approved_inventory, preflight_dir, scaffold_name
 from .change import add_change, fingerprint, one_change
 from .verification import digest_file, git, revision, run_verification, verification_snapshot, write_report
-from .visual import require_visual_decision, visual_impact
+from .visual import require_visual_decision, visual_impact, visual_state
 from .workflow import check_record, field, phase_inputs
 
 REGRESSION_ID = "_product"
@@ -32,6 +34,7 @@ def workspace(root: Path) -> int:
         marker.parent.mkdir(parents=True, exist_ok=True)
         write_report(marker, {"schema": 1})
     copy_template("draft", state_path(root, "brief.md"))
+    copy_template("product", state_path(root, "product", "decisions.json"))
     print(f"Workspace: {root}")
     return 0
 
@@ -47,8 +50,10 @@ def prepare_product(root: Path, phase: str) -> int:
         print(target)
         return 0
     brief = state_path(root, "brief.md")
+    decisions = state_path(root, "product", "decisions.json")
+    copy_template("product", decisions)
     if phase == "new":
-        print(brief)
+        print(f"{brief}\n{decisions}")
         return 0
     completed_text(brief)
     detail = state_path(root, "product", "detail.md")
@@ -56,15 +61,20 @@ def prepare_product(root: Path, phase: str) -> int:
     if phase == "brief":
         copy_template("product", detail)
         copy_template("project", brand)
-        print(f"{brief}\n{detail}\n{brand}")
+        print(f"{brief}\n{detail}\n{brand}\n{decisions}")
         return 0
     completed_text(detail)
     completed_text(brand)
     direction = state_path(root, "product", "direction")
     if phase == "ui":
+        if field(completed_text(detail), "Product UI") != "required":
+            raise ValueError("The current brief has no project UI requirement. Update it with /rgx-brief if the scope changed.")
         scope = state_path(root, "product", "direction", "spec.md")
         copy_template("product", scope)
         print(f"{detail}\n{brand}\n{scope}")
+        current = visual_state(direction)
+        if current:
+            print(f"Project visual decision: {current['mode']} {current.get('value', '')}".rstrip())
         return 0
     require_direction(root)
     target = state_path(root, "product", "roadmap.json")
@@ -95,7 +105,8 @@ def roadmap_inputs(root: Path) -> tuple[dict, str]:
     roadmap = json.loads(files[-1].read_text(encoding="utf-8"))
     if not isinstance(roadmap, dict) or set(roadmap) != {"profile", "iterations"}:
         raise ValueError("The roadmap must contain a profile and an ordered list of iterations.")
-    if roadmap["profile"] not in catalog():
+    profiles = catalog()
+    if roadmap["profile"] not in profiles:
         raise ValueError("Choose a supported profile with rigel profiles.")
     iterations = roadmap["iterations"]
     if not isinstance(iterations, list) or not iterations:
@@ -124,6 +135,14 @@ def roadmap_inputs(root: Path) -> tuple[dict, str]:
         if saved not in iterations:
             raise ValueError(f"Keep the opened iteration {path.parent.name} in the roadmap with its original outcome and dependencies.")
     values = [digest_file(path) for path in files]
+    starter = preflight_dir(root, roadmap["profile"]) / "result.json"
+    if not config_path.is_file():
+        checked, digest = checked_preflight(root, profiles[roadmap["profile"]])
+        if checked["app_name"] != scaffold_name(root.resolve()):
+            raise ValueError("The starter name changed. Recheck the starter in this folder before approval.")
+        values.append(digest)
+    elif starter.is_file():
+        values.append(digest_file(starter))
     if field(completed_text(files[1]), "Product UI") == "required":
         values.append(fingerprint(direction))
     return roadmap, hashlib.sha256("\n".join(values).encode()).hexdigest()
@@ -139,6 +158,12 @@ def roadmap(root: Path, record: str | None = None, check: bool = False) -> dict:
             raise ValueError("Approve the current ordered roadmap with /rgx-roadmap.")
         return data
     if record is None:
+        starter = preflight_dir(root, data["profile"]) / "result.json"
+        if starter.is_file():
+            policy = json.loads(starter.read_text(encoding="utf-8"))
+            print(f"Starter license policy: {', '.join(policy['allowed_licenses'])}")
+            if policy["additions"]:
+                print(f"Project-only proposal: {', '.join(policy['additions'])} ({policy['rationale']})")
         write_report(presented, receipt)
     else:
         if record != digest or not presented.is_file() or json.loads(presented.read_text(encoding="utf-8")) != receipt:
@@ -146,6 +171,14 @@ def roadmap(root: Path, record: str | None = None, check: bool = False) -> dict:
         write_report(approved, receipt)
     print(f"Roadmap: {digest}")
     return data
+
+
+def defaults_to_project_ui(root: Path) -> bool:
+    for scope in state_path(root, "changes").glob("*/spec.md"):
+        if not archive_receipt(root, scope.parent.name):
+            return False
+    return True
+
 
 
 def product_next(root: Path) -> str:
@@ -173,7 +206,7 @@ def archive_receipt(root: Path, identifier: str) -> dict | None:
     archived = json.loads(marker.read_text(encoding="utf-8"))
     baseline = state_path(root, "specs", "changes", identifier + ".md")
     acceptance = state_path(root, "changes", identifier, "accept.json")
-    if (archived.get("id") != identifier or archived.get("schema") != 1
+    if (archived.get("id") != identifier or archived.get("schema") not in {1, 2}
             or archived.get("baseline") != digest_file(baseline)
             or archived.get("acceptance") != digest_file(acceptance)):
         raise ValueError(f"The archived acceptance or specification changed for {identifier}.")
@@ -247,7 +280,8 @@ def archive(root: Path, identifier: str, docs: list[str]) -> int:
         git(root, "cat-file", "-e", f"{commit}:{path.relative_to(root).as_posix()}")
     marker = state_path(root, "archive", identifier + ".json")
     marker.parent.mkdir(exist_ok=True)
-    data = {"schema": 1, "id": identifier, "revision": commit, "documentation": docs,
+    data = {"schema": 2, "id": identifier, "revision": commit, "documentation": docs,
+            "evidence": retained_evidence(root, identifier, commit),
             "acceptance": hashlib.sha256(accepted).hexdigest(),
             "baseline": digest_file(state_path(root, "specs", "changes", identifier + ".md"))}
     lock = marker.with_suffix(".lock")
@@ -269,8 +303,12 @@ def regression_inputs(root: Path) -> str:
     digests = []
     for item in items:
         identifier = item["id"]
-        if not archive_receipt(root, identifier):
+        archive = archive_receipt(root, identifier)
+        if not archive:
             raise ValueError(f"Archive {identifier} before final regression.")
+        evidence = retained_evidence(root, identifier, archive["revision"])
+        if archive["schema"] == 2 and archive.get("evidence") != evidence:
+            raise ValueError(f"The evidence manifest changed for archived iteration {identifier}.")
         digests.append(digest_file(state_path(root, "archive", identifier + ".json")))
     approved = digest_file(receipt_path(root, "roadmap-approved.json"))
     return hashlib.sha256("\n".join([approved, *digests]).encode()).hexdigest()
@@ -349,12 +387,14 @@ def scaffold(root: Path, identifier: str) -> int:
         return 0
     if any(path.name not in {".rigel", ".git", ".agents", ".claude", ".DS_Store"} for path in root.iterdir()):
         raise ValueError("The project folder contains application files. Move conflicting files or onboard the existing project.")
-    name = root.name if NAME.fullmatch(root.name) else "rigel-app"
+    name = scaffold_name(root)
     profile = catalog()[roadmap(root, check=True)["profile"]]
+    starter, _ = checked_preflight(root, profile)
     with tempfile.TemporaryDirectory(prefix=".rigel-build-", dir=root.parent) as temp:
         generated = Path(temp) / name
         display_name = field(completed_text(state_path(root, "brief.md")), "Display name")
         create(generated, profile, display_name=display_name)
+        copy_approved_inventory(root, generated, profile, starter)
         sources = [(child, root / child.name) for child in generated.iterdir() if child.name != ".rigel"
                    and (child.name != ".git" or not (root / ".git").exists())]
         sources.extend((child, state_path(root, child.name)) for child in (generated / ".rigel").iterdir()

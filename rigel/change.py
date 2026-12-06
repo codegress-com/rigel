@@ -1,11 +1,13 @@
 """Manage change directories and approved specification inputs."""
 
 import hashlib
+import json
 import re
 from pathlib import Path
 
 from .artifacts import NAME, completed_text, copy_template, product_workspace, state_path
-from .visual import require_visual_decision, visual_state
+from .decisions import applicable_decisions, require_decisions
+from .visual import require_visual_decision, ui_targets, visual_state
 
 
 def one_change(root: Path, identifier: str) -> Path:
@@ -41,6 +43,10 @@ def fingerprint(path: Path) -> str:
             raise ValueError("Approval inputs must remain inside the change.")
         checksum.update(file.relative_to(path).as_posix().encode() + b"\0")
         checksum.update(hashlib.sha256(file.read_bytes()).digest())
+    decisions = applicable_decisions(path)
+    if decisions:
+        checksum.update(b"applicable-decisions\0")
+        checksum.update(json.dumps(decisions, sort_keys=True).encode())
     return checksum.hexdigest()
 
 
@@ -73,6 +79,8 @@ def approval(root: Path, identifier: str, approved_digest: str | None, check: bo
 
 def validate_proposal(path: Path) -> None:
     content = completed_text(path / "spec.md")
+    ui_targets(content)
+    require_decisions(path)
     if visual_state(path).get("mode") == "selected":
         stale = re.search(r"\b(no visual reference has been selected|visual direction (is |remains )?pending)\b", content, re.I)
         commands = re.findall(r"/rgx-ui[ \t]+([a-z][a-z0-9-]+)", content)

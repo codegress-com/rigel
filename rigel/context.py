@@ -48,7 +48,8 @@ def print_context(root: Path, phase: str, identifier: str | None) -> int:
         print(scope / name)
     if product_workspace(root):
         for sections in (("product", "detail.md"), ("product", "brand.md"),
-                         ("product", "roadmap.json"), ("product", "direction", "ui.md")):
+                         ("product", "roadmap.json"), ("product", "direction", "ui.md"),
+                         ("product", "decisions.json")):
             path = state_path(root, *sections)
             if path.is_file():
                 print(path)

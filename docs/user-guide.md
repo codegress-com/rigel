@@ -16,7 +16,7 @@ If this is your first session, [ask your assistant to set up Rigel](install.md#l
 2. Run **`/rgx-new`**. Try “I want a web reading list for myself. I want to save an article with a title and link, mark it as read, and see the same list after refreshing. Keep it in my browser.”
 3. Run **`/rgx-brief`** to clarify the main journeys and what will stay out of the first release. Suggest a visual style or let the assistant propose one.
 4. Set up the [preview toolkit](install.md#set-up-the-preview-toolkit) and start **`/rgx-ui`**. Compare three directions using the same add-article task. Try a blank title and check the narrow screen before picking a direction.
-5. Run **`/rgx-roadmap`**. For this app, approve two small iterations, **Add and reopen saved articles** followed by **Mark an article as read**. The assistant will suggest a stack for the web and record the agreed order.
+5. Run **`/rgx-roadmap`**. For this app, approve two small iterations, **Add and reopen saved articles** followed by **Mark an article as read**. The assistant will check the suggested web starter before you approve it. If the starter's packages conflict with the license policy, the assistant will explain the packages involved and ask for a decision. A policy exception applies only to the project you approve.
 
 ### 2. Deliver an iteration
 

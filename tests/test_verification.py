@@ -3,9 +3,11 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import struct
 import subprocess
 import tempfile
 import unittest
+import zlib
 from unittest.mock import patch
 
 from rigel.change import add_change, approval, fingerprint, one_change
@@ -101,6 +103,40 @@ class VerificationTests(unittest.TestCase):
         evidence = json.loads((self.reports / "verification.json").read_text())
         self.assertFalse(evidence["passed"])
         self.assertFalse(evidence["source_unchanged"])
+
+    def test_visual_review_requires_evidence_on_agreed_targets(self):
+        (self.change / "spec.md").write_text("# Visual change\nVisual impact: required\nUI targets: desktop, narrow\n")
+        visual(self.root, self.identifier, "deferred", "Fixture approval to test implemented UI directly.", None, None)
+        self.approve()
+        (self.change / "design.md").write_text("Design")
+        (self.change / "tasks.md").write_text("- T1 Implement the scope")
+        checkpoint(self.root, self.identifier, "plan", True)
+        self.assertEqual(self.verify(), 0)
+        (self.change / "verification.md").write_text("Observable verification")
+        fields = "".join(f"{key}: {value}\n" for key, value in review_context(self.root, self.identifier).items())
+        (self.change / "review.md").write_text(fields + "Reviewer: Independent reviewer\nDecision: pass\n")
+        with self.assertRaisesRegex(ValueError, "coverage.json"):
+            checkpoint(self.root, self.identifier, "review", True)
+
+        visuals = self.change / "implemented-ui"
+        visuals.mkdir()
+        (visuals / "coverage.json").write_text(json.dumps({"desktop": "desktop.png"}))
+        with self.assertRaisesRegex(ValueError, "narrow"):
+            checkpoint(self.root, self.identifier, "review", True)
+        (visuals / "coverage.json").write_text(json.dumps({"desktop": "desktop.png", "narrow": "narrow.png"}))
+        (visuals / "desktop.png").write_text("No screenshot")
+        (visuals / "narrow.png").write_text("No screenshot")
+        with self.assertRaisesRegex(ValueError, "Capture a PNG"):
+            checkpoint(self.root, self.identifier, "review", True)
+        def chunk(name, data):
+            return struct.pack(">I", len(data)) + name + data + struct.pack(">I", zlib.crc32(name + data))
+
+        for width, name in ((1440, "desktop.png"), (390, "narrow.png")):
+            header = struct.pack(">IIBBBBB", width, 1, 8, 2, 0, 0, 0)
+            pixels = b"\0" + b"\xff" * width * 3
+            (visuals / name).write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
+                                        + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b""))
+        self.assertEqual(checkpoint(self.root, self.identifier, "review", True), 0)
 
     def test_storage_review_needs_all_evidence_and_routes_current_findings(self):
         (self.change / "spec.md").write_text("# Browser storage\n\nPersistence: browser-local\n")

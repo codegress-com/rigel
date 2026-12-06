@@ -7,7 +7,7 @@ from pathlib import Path
 from .artifacts import completed_text, product_workspace, state_path
 from .change import approved_fingerprint, one_change
 from .verification import digest_file, revision, verification_snapshot, write_report
-from .visual import require_visual_decision, visual_impact, visual_state
+from .visual import require_implemented_ui, require_visual_decision, visual_impact, visual_state
 from .storage import STORAGE_CASES
 from .progress import task_progress
 
@@ -121,7 +121,9 @@ def phase_inputs(root: Path, identifier: str, stage: str) -> dict:
         elif current == "review":
             context = review_context(root, identifier)
             visuals = state_path(root, "changes", identifier, "implemented-ui")
-            if "Persistence: browser-local" in completed_text(change / "spec.md").splitlines():
+            specification = completed_text(change / "spec.md")
+            require_implemented_ui(change, specification)
+            if "Persistence: browser-local" in specification.splitlines():
                 storage = state_path(root, "changes", identifier, "implemented-ui", "storage-evidence.json")
                 if not storage.is_file():
                     raise ValueError("Record browser storage recovery and concurrent-write tests before review.")

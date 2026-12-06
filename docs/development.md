@@ -58,6 +58,7 @@ The skills use the runner to create and check records. People approve the scope 
 | Operation | Runner interface |
 | --- | --- |
 | Prepare a new app workspace | `rigel init --root <folder>`, then `rigel product new` and `rigel product brief`. |
+| Check the starter | `rigel profile-preflight <profile>` resolves and checks a disposable starter inventory. Repeat `--allow-license <SPDX-ID>` with `--reason <text>` for an explicitly reviewed project-only proposal. |
 | Present and approve the roadmap | `rigel product roadmap`, `rigel roadmap`, then `rigel roadmap --record <digest>`. |
 | Select or start an iteration | `rigel context spec [id]`; subsequent context commands resolve the active iteration if the ID is omitted. |
 | Scaffold the app in place | `rigel scaffold [id]` in the first approved and planned iteration. |
@@ -70,6 +71,14 @@ The skills use the runner to create and check records. People approve the scope 
 | Check and hand off the whole app | `rigel regression`, `rigel regression --record` after recording the product scenario results, `rigel product handoff`, `rigel product-handoff`, then `rigel product-handoff --record <digest>` after explicit final acceptance. |
 
 Review depends on current passing verification and completed verification notes. Present the passing review with `rigel present-acceptance <id>`. Acceptance binds that decision to the reviewed revision and publishes the change's baseline under `.rigel/specs/changes/`. Archiving keeps that accepted revision visible across later commits. The final regression binds the current application revision to the approved roadmap and all archived iterations.
+
+The starter preflight retains the lockfiles and checks their digests before scaffolding. Roadmap approval binds the starter inventory and proposed policy. The generated Makefile installs from the checked lockfiles and `rigel readiness` checks the resulting project. Keep blocked inventories visible and review any policy exception with the owner.
+
+Use `.rigel/product/decisions.json` for shared choices and `decisions.json` beside a spec for iteration-specific choices. Each entry under `decisions` has an `id`, a `category` of `access`, `privacy` or `product`, a `status` of `open`, `assumed`, `confirmed` or `not-applicable`, and a `statement`. An optional `applies_to` list names the relevant iteration IDs. Approval requires confirmation or a recorded inapplicability for access and privacy choices. Approval fingerprints include the applicable entries.
+
+For visual changes list device or viewport slugs on a `UI targets: desktop, narrow` line in the spec. Record a relative PNG or Playwright trace path per target in `implemented-ui/coverage.json`. Review checks that each target has distinct evidence and binds those files to the revision. Reopen the shared design from an active iteration with `rigel context ui project-direction`.
+
+Archiving records digests of the original review, verification log, scanner reports and recorded tests and UI artifacts. Final regression and handoff check those files even when their commits are historical. Store a copy of local evidence if the project will be handed off from another checkout.
 
 Earlier parent drafts can still be imported with `rigel init <profile> <destination> --draft <slug>`. Use `--parent <parent>` with `--draft` to default the folder to the slug. Existing applications without a roadmap continue to use accepted change-level handoffs.
 

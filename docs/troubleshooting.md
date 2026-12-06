@@ -16,7 +16,7 @@
 2. Run `rigel readiness` and read the output. If generated, the detailed reports are `.rigel/reports/readiness/cve.json` and `licenses.json`.
 3. If a finding blocks readiness, identify the package and inventory it comes from. It may apply to development tooling or a different platform. Agree with the project owner on a dependency change or an explicit project policy decision. Rerun readiness when the dependencies or policy change.
 
-The Next.js scaffold can report `Blocked by licenses` immediately after its first install. For example, the inventory can include `caniuse-lite` under `CC-BY-4.0` or optional `lightningcss` binaries under `MPL-2.0`. Use the actual report to determine which dependency brought in the package and where it is used. Record any approved project-specific license policy in the app's development docs, apply it in `.rigel/project.json`, and rerun `rigel readiness`.
+The Next.js starter can report `Blocked by licenses` at roadmap preflight or after installation. For example, the inventory can include `caniuse-lite` under `CC-BY-4.0` or optional `lightningcss` binaries under `MPL-2.0`. Use the actual report to determine which dependency brought in the package and where it is used. For a new project, use the roadmap's project-only policy proposal after the owner reviews the findings. In an existing project, record the approved policy in its development docs and `.rigel/project.json`, then rerun `rigel readiness`.
 
 An adopted project with a custom stack can require extra Make target wiring. Missing inventories or unavailable scanners leave a coverage gap. [Project Makefile reference](development.md#project-makefile-contract).
 
