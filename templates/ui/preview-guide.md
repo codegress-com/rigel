@@ -2,7 +2,7 @@
 
 Run `rigel prepare ui <id>` to seed `ui/preview-plan.json` and this reference. Replace the example paths and observations. Use three layouts for a first design or a redesign, or one for scoped work. Match the user-approved brand, shared CSS, visible records and copy across options.
 
-Capture three to five rendered benchmarks. Keep distinct PNGs under `ui/references/`, record real HTTPS URLs and the observed screen and viewport, and describe a pattern to adopt and a pattern to avoid. Keep preview files and assets local. Review benchmark rights before redistributing captures.
+Capture three to five rendered benchmarks for a first design or an unfamiliar interaction. For a scoped change that reuses the established design, use `"references": []` and link the shared direction in `ui.md`. Keep distinct PNGs under `ui/references/`, record real HTTPS URLs and the observed screen and viewport, and describe a pattern to adopt and a pattern to avoid. Keep preview files and assets local. Review benchmark rights before redistributing captures.
 
 Use shared baseline assertions and a journey. An assertion can be `visible`, `hidden`, `text`, `count` or `visible_count`. Interactions are `click`, `fill` and `select`. Every step has a CSS selector. Text, fill and select use a string value. Counts use an integer. The primary selector identifies a visible task record with different before and after text. Keep transient feedback outside the primary assertion.
 

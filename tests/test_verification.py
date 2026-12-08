@@ -32,7 +32,7 @@ class VerificationTests(unittest.TestCase):
         )
         self.commit_sources()
         self.identifier = "add-export"
-        add_change(self.root, self.identifier)
+        add_change(self.root, self.identifier, strict=False)
         self.change = one_change(self.root, self.identifier)
         (self.change / "spec.md").write_text("# Fixture scope")
         visual(self.root, self.identifier, "none", None, None, None)

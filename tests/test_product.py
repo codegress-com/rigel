@@ -16,6 +16,8 @@ from rigel.preflight import profile_digest, scaffold_name
 from rigel.verification import digest_file
 from rigel.workflow import review_context
 
+SPEC = "# Scope\nVisual impact: none\n- R1 Manage a slot.\n- S1 [R1] The slot reflects the requested action.\n"
+
 
 class ProductWorkflowTests(unittest.TestCase):
     def setUp(self):
@@ -96,14 +98,23 @@ class ProductWorkflowTests(unittest.TestCase):
         self.run_cli("roadmap", "--record", digest)
 
     def plan(self, identifier):
-        self.save(f".rigel/changes/{identifier}/spec.md", "# Scope\nVisual impact: none\n")
+        self.save(f".rigel/changes/{identifier}/spec.md", SPEC)
         self.run_cli("visual", identifier, "none")
         approval = self.run_cli("approval", identifier).strip()
         self.run_cli("approval", identifier, "--record", approval)
         self.run_cli("prepare", "plan", identifier)
         self.save(f".rigel/changes/{identifier}/design.md", "One application behavior.")
         self.save(f".rigel/changes/{identifier}/tasks.md", "- T1 Deliver behavior and docs.")
+        self.assertIn("plan-coverage.json", self.run_cli("checkpoint", identifier, "plan", "--record", exit_code=2))
+        mapping = f".rigel/changes/{identifier}/plan-coverage.json"
+        self.save(mapping, '{"S1":["T999"]}')
+        self.assertIn("valid task IDs", self.run_cli("checkpoint", identifier, "plan", "--record", exit_code=2))
+        self.save(mapping, '{"S1":["T1"]}')
         self.run_cli("checkpoint", identifier, "plan", "--record")
+
+    def run_scenario(self, scope, case, filename, expected, exit_code=0):
+        self.run_cli("scenario-run", scope, case, "--root", str(self.root), "--command", "grep", "-qx",
+                     expected, filename, exit_code=exit_code, root_flag=False)
 
     def accept_iteration(self, identifier):
         path = f".rigel/changes/{identifier}"
@@ -115,6 +126,28 @@ class ProductWorkflowTests(unittest.TestCase):
         self.save(f"{path}/verification.md", "Executable local checks passed.")
         fields = "".join(f"{key}: {value}\n" for key, value in review_context(self.root, identifier).items())
         self.save(f"{path}/review.md", fields + "Reviewer: Synthetic review fixture\nDecision: pass\n")
+        self.assertIn("executable check for S1", self.run_cli("context", "review", identifier, exit_code=2))
+        self.run_scenario(identifier, "S1", f"{identifier}.txt", "Wrong expected result", exit_code=1)
+        self.assertIn("passing executable evidence", self.run_cli("checkpoint", identifier, "review", "--record", exit_code=2))
+        self.run_scenario(identifier, "S1", f"{identifier}.txt", f"Can {identifier}")
+        self.run_cli("verify", identifier)
+        self.assertIn("passing executable evidence", self.run_cli("verify", identifier, "--check", exit_code=2))
+        self.run_scenario(identifier, "S1", f"{identifier}.txt", f"Can {identifier}")
+        fields = "".join(f"{key}: {value}\n" for key, value in review_context(self.root, identifier).items())
+        self.save(f"{path}/review.md", fields + "Reviewer: Synthetic review fixture\nDecision: pass\n")
+        self.assertIn("review-result.json", self.run_cli("checkpoint", identifier, "review", "--record", exit_code=2))
+        stamp = self.root / path / "scenario-results/S1.json"
+        result = {"reviewer": "Synthetic review fixture", "review_session": "independent-fixture",
+                  "verification_receipt": review_context(self.root, identifier)["Verification receipt"],
+                  "scenarios": {"S1": digest_file(stamp)},
+                  "checks": {"implementation": "Task corresponds to application behavior.",
+                             "engineering_rules": "Fixture follows its rules.",
+                             "dependencies": "Dependency-free fixture."},
+                  "findings": [{"summary": "Missing behavior in test fixture", "blocking": True}]}
+        self.save(f"{path}/review-result.json", json.dumps(result))
+        self.assertIn("Independent review is blocked", self.run_cli("checkpoint", identifier, "review", "--record", exit_code=2))
+        result["findings"] = []
+        self.save(f"{path}/review-result.json", json.dumps(result))
         self.run_cli("checkpoint", identifier, "review", "--record")
         self.run_cli("present-acceptance", identifier)
         receipt = json.loads((self.state / "changes" / identifier / "accept-presented.json").read_text())
@@ -131,6 +164,9 @@ class ProductWorkflowTests(unittest.TestCase):
         self.assertIn("Change: reserve", self.run_cli("context", "spec"))
         self.assertIn("Change: reserve", self.run_cli("context", "spec"))
         self.assertIn("spec.md", self.run_cli("scaffold", "reserve", exit_code=2))
+        self.save(".rigel/changes/reserve/spec.md", "Visual impact: none\n")
+        self.run_cli("visual", "reserve", "none")
+        self.assertIn("spec.md needs requirements", self.run_cli("approval", "reserve", exit_code=2))
         self.plan("reserve")
 
         self.run_cli("scaffold")
@@ -180,6 +216,9 @@ class ProductWorkflowTests(unittest.TestCase):
                        if line.startswith("Regression receipt:"))
         self.save(".rigel/product/regression.md", f"Regression receipt: {receipt}\nTarget coverage: local fixture\n"
                   "Decision: pass\nReserve and cancel workflows exercised.\n")
+        self.assertIn("executable check", self.run_cli("regression", "--record", exit_code=2))
+        self.run_scenario("_product", "reserve/S1", "reserve.txt", "Can reserve")
+        self.run_scenario("_product", "cancel/S1", "cancel.txt", "Can cancel")
         self.run_cli("regression", "--record")
         self.run_cli("product", "handoff")
         self.save(".rigel/product/handoff.md", f"Regression receipt: {receipt}\nTarget coverage: local fixture\n"
@@ -196,11 +235,48 @@ class ProductWorkflowTests(unittest.TestCase):
         finally:
             backup.rename(log)
         self.run_cli("product-handoff", "--check")
+        evidence = self.product / "scenario-results/reserve/S1.log"
+        original = evidence.read_bytes()
+        evidence.write_bytes(b"edited")
+        self.assertIn("passing executable evidence", self.run_cli("product-handoff", "--check", exit_code=2))
+        evidence.write_bytes(original)
+        self.run_cli("product-handoff", "--check")
         notes = self.product / "regression.md"
         notes.write_text(notes.read_text() + "Additional observed scenario.\n")
         self.run_cli("regression", "--record")
         self.assertIn("record explicit final acceptance", self.run_cli("product-handoff", "--check", exit_code=2))
 
+
+    def test_adoption_and_phase_gates_apply_to_all_entry_points(self):
+        self.save("existing.txt", "Existing app.")
+        self.run_cli("onboard", str(self.root), root_flag=False)
+        self.assertIn("/rgx-onboard", self.run_cli("change", "add-export", exit_code=2))
+        self.assertIn("/rgx-onboard", self.run_cli("context", "spec", "add-export", exit_code=2))
+        self.assertFalse((self.state / "changes/add-export").exists())
+        self.save(".rigel/onboarding-baseline.md", "Observed project behavior.")
+        digest = self.run_cli("baseline").split()[-1]
+        self.run_cli("baseline", "--record", digest)
+        ready = json.loads(self.run_cli("context", "spec", "add-export", "--json"))
+        self.assertEqual((ready["status"], ready["id"]), ("ready", "add-export"))
+        blocked = json.loads(self.run_cli("context", "implement", "add-export", "--json", exit_code=2))
+        self.assertEqual(blocked["status"], "blocked")
+        self.assertIn("/rgx-plan", blocked["reason"])
+        self.assertEqual(blocked["next"], "/rgx-plan add-export")
+        self.assertIn("/rgx-plan", self.run_cli("prepare", "implement", "add-export", exit_code=2))
+        self.assertFalse((self.state / "changes/add-export/implementation.md").exists())
+
+    def test_approved_specs_reject_invalid_coverage_and_unknown_supersession(self):
+        self.brief()
+        self.approve_roadmap()
+        self.run_cli("context", "spec")
+        filename = ".rigel/changes/reserve/spec.md"
+        self.save(filename, SPEC + "- R2 Reject an invalid slot.\n")
+        self.run_cli("visual", "reserve", "none")
+        self.assertIn("Requirements without scenarios: R2", self.run_cli("approval", "reserve", exit_code=2))
+        self.save(filename, SPEC.replace("[R1]", "[R2]"))
+        self.assertIn("Unknown scenario requirements: R2", self.run_cli("approval", "reserve", exit_code=2))
+        self.save(filename, SPEC + "- Supersedes other/S1\n")
+        self.assertIn("previously archived scenarios", self.run_cli("approval", "reserve", exit_code=2))
 
     def test_roadmap_requires_verified_starter_evidence_before_a_scaffold(self):
         self.brief()
@@ -222,7 +298,7 @@ class ProductWorkflowTests(unittest.TestCase):
         self.brief()
         self.approve_roadmap()
         self.run_cli("context", "spec")
-        self.save(".rigel/changes/reserve/spec.md", "Visual impact: none\n")
+        self.save(".rigel/changes/reserve/spec.md", SPEC)
         self.run_cli("visual", "reserve", "none")
         decisions = [
             {"id": "booking-access", "category": "access", "status": "assumed",

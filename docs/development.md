@@ -130,3 +130,15 @@ This process publishes `@codegress/rigel` to the public npm registry. The GitHub
 Bump the version in the repository through a PR. Merge to `main`, then open **Actions → Publish npm package → Run workflow** and select `main`. With **publish** unchecked the workflow only runs verification and previews the publication. Check **publish** to publish the version after those checks pass. The workflow authenticates with npm through GitHub OIDC. Provenance attestations require a public source repository.
 
 [Trusted publishing on npm](https://docs.npmjs.com/trusted-publishers/)
+
+## Workflow evidence for new changes
+
+`rigel context <phase> [id] --json` returns the resolved ID, phase status, workspace paths, coverage flag and next action when available. A blocked request exits nonzero and includes the reason. The slash commands remain the manual entry points.
+
+Write `- R1 Observable requirement` and `- S1 [R1] Scenario with an observable result` in the specification. Specify which tasks cover each scenario in `plan-coverage.json`, for example `{"S1":["T1","T2"]}`. If a roadmap iteration intentionally replaces an archived behavior, add `- Supersedes <iteration>/S1` to the new specification and describe the replacement behavior before approval.
+
+After Make verification, use `rigel scenario-run <id> S1 --command <executable> <arguments>` to run a committed test that asserts the scenario. Pass the executable and arguments individually. The runner captures output and exit status, binds them to the current verification receipt, and retains them under the iteration. For final regression, use `_product` as the scope and the qualified scenario ID printed by `rigel regression`, for example `reserve/S1`.
+
+The independent reviewer records the reviewer name, separate session reference, verification receipt, per-scenario result digests, observations about implementation, engineering rules and dependencies, and findings in `review-result.json`. The shipped `rgx-review` skill contains the field names and an example. Passing evidence binds the review to the current results. The reviewer must read the assertions to establish that they exercise the approved behavior. User acceptance remains a separate decision on the presented result. Local hashes establish currentness and integrity relative to other receipts, while the review and approval identities are supplied by the participants.
+
+Existing changes and archives created before these evidence fields remain readable with their original formats.

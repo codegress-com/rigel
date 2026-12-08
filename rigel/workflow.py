@@ -6,6 +6,7 @@ from pathlib import Path
 
 from .artifacts import completed_text, product_workspace, state_path
 from .change import approved_fingerprint, one_change
+from .coverage import plan_coverage, requires_coverage, review_coverage, scenario_results, scenarios
 from .verification import digest_file, revision, verification_snapshot, write_report
 from .visual import require_implemented_ui, require_visual_decision, visual_impact, visual_state
 from .storage import STORAGE_CASES
@@ -50,6 +51,20 @@ def baseline(root: Path, reviewed_digest: str | None, check: bool) -> int:
         publish(accepted, content)
     print(f"Onboarding baseline: {digest}")
     return 0
+
+
+def require_adopted_baseline(root: Path) -> None:
+    draft = state_path(root, "onboarding-baseline.md")
+    configuration = state_path(root, "project.json")
+    adopted = configuration.is_file() and json.loads(configuration.read_text(encoding="utf-8")).get("adopted") is True
+    if adopted or draft.is_file() or state_path(root, "onboarding.md").is_file():
+        accepted = state_path(root, "specs", "adopted-baseline.md")
+        if not draft.is_file() or not accepted.is_file() or draft.read_text(encoding="utf-8") != accepted.read_text(encoding="utf-8"):
+            raise ValueError("Finish /rgx-onboard and approve the onboarding baseline first.")
+
+
+def needs_implementation(root: Path, change: Path) -> bool:
+    return product_workspace(root) or requires_coverage(change)
 
 
 def check_record(root: Path, identifier: str, stage: str, expected: dict) -> bytes:
@@ -103,18 +118,22 @@ def phase_inputs(root: Path, identifier: str, stage: str) -> dict:
 
     def inputs_for(current: str) -> dict:
         if current == "plan":
-            completed_text(state_path(root, "changes", identifier, "spec.md"))
+            specification = completed_text(change / "spec.md")
             visual = state_path(root, "changes", identifier, "ui.md")
             if visual.is_file():
                 completed_text(visual)
             inputs = {"approved_spec_sha256": approved_fingerprint(change)}
+            if requires_coverage(change):
+                inputs["plan_coverage_sha256"] = plan_coverage(
+                    root, identifier, scenarios(specification), task_progress(change)
+                )
         elif current == "implement":
             commit = revision(root.resolve())
             baseline = state_path(root, "changes", identifier, "start-revision.json")
             if baseline.is_file() and json.loads(baseline.read_text(encoding="utf-8"))["revision"] == commit:
                 raise ValueError("Commit the iteration's implementation before recording it.")
             inputs = {"plan_sha256": prior_record("plan"), "revision": commit}
-            if product_workspace(root):
+            if needs_implementation(root, change):
                 incomplete = [task for task, status in task_progress(change).items() if status != "complete"]
                 if incomplete:
                     raise ValueError(f"Complete the planned tasks first: {', '.join(incomplete)}.")
@@ -149,7 +168,7 @@ def phase_inputs(root: Path, identifier: str, stage: str) -> dict:
                 "verification_sha256": context["Verification receipt"],
                 "implemented_ui_sha256": visual_hashes,
             }
-            if product_workspace(root):
+            if needs_implementation(root, change):
                 inputs["implementation_sha256"] = prior_record("implement")
         else:
             previous = "review" if current == "accept" else "accept"
@@ -163,7 +182,12 @@ def phase_inputs(root: Path, identifier: str, stage: str) -> dict:
             if name == "review.md":
                 for key, value in context.items():
                     field(content, key, value)
-                field(content, "Reviewer")
+                reviewer = field(content, "Reviewer")
+                if requires_coverage(change):
+                    receipt = context["Verification receipt"]
+                    results = scenario_results(root, identifier, scenarios(specification), receipt)
+                    inputs["scenario_results"] = results
+                    inputs["review_result_sha256"] = review_coverage(root, identifier, reviewer, receipt, results)
             if name == "acceptance.md":
                 context = review_context(root, identifier)
                 context["Review receipt"] = inputs["review_sha256"]
@@ -217,14 +241,17 @@ def next_action(root: Path, identifier: str) -> str:
             if stage == "approval":
                 approved_fingerprint(change)
             elif stage == "verification":
-                if managed:
+                if needs_implementation(root, change):
                     try:
                         check_record(root, identifier, "implement", phase_inputs(root, identifier, "implement"))
                     except (OSError, ValueError, KeyError) as error:
                         return f"/rgx-implement {identifier} ({error})"
                 revision(root.resolve())
-                verification_snapshot(root, identifier)
+                _, raw = verification_snapshot(root, identifier)
                 completed_text(change / "verification.md")
+                if requires_coverage(change):
+                    scenario_results(root, identifier, scenarios(completed_text(change / "spec.md")),
+                                     hashlib.sha256(raw).hexdigest())
             else:
                 check_record(root, identifier, stage, phase_inputs(root, identifier, stage))
         except (OSError, ValueError, KeyError) as error:

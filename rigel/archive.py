@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from .artifacts import state_path
+from .coverage import MARKER
 from .verification import digest_file
 from .workflow import text_hash
 
@@ -50,5 +51,13 @@ def retained_evidence(root: Path, identifier: str, commit: str) -> dict:
         notes(implementation)
     for name, digest in review["inputs"]["implemented_ui_sha256"].items():
         verify((*change, "implemented-ui", *name.split("/")), digest)
+    if plan["inputs"].get("plan_coverage_sha256"):
+        verify((*change, "plan-coverage.json"), plan["inputs"]["plan_coverage_sha256"])
+    if review["inputs"].get("review_result_sha256"):
+        verify((*change, MARKER))
+        verify((*change, "review-result.json"), review["inputs"]["review_result_sha256"])
+        for case, digests in review["inputs"]["scenario_results"].items():
+            verify((*change, "scenario-results", case + ".json"), digests["result"])
+            verify((*change, "scenario-results", case + ".log"), digests["log"])
     verify((*change, "spec.md"), text=True)
     return entries

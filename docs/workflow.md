@@ -28,11 +28,13 @@ flowchart TD
   ARCHIVE -->|Roadmap complete| FINAL["/rgx-regression → /rgx-handoff"]
 ```
 
-The first implementation scaffolds the app in place. Each implementation ends with a committed revision. Verification and independent review bind to that revision and the approved scope. Return to the spec after a material scope change. The runner records which evidence belongs to the accepted revision. Review of a visual change requires evidence of the implemented app on its agreed targets, even when the preview was deferred.
+The first implementation scaffolds the app in place. Each implementation ends with a committed revision. Each approved requirement has an observable scenario, each scenario is assigned to planned tasks, and Rigel records a passing executable check for each scenario on the implementation revision. Independent review checks the assertions and the code before you are asked to accept the result. Return to the spec after a material scope change. The runner records which evidence belongs to the accepted revision. Review of a visual change requires evidence of the implemented app on its agreed targets, even when the preview was deferred.
 
 ## 3. Verify and hand off the whole application
 
-Run `/rgx-regression` after the agreed iterations are archived. Keep their original reports and review evidence available. A missing or changed artifact stops final handoff. Check the key end-to-end paths across the current product. Failures can become corrective roadmap items. Use `/rgx-handoff` to present the current revision, results and limits for explicit product acceptance. The receiving team gets source and operating instructions.
+Run `/rgx-regression` after the agreed iterations are archived. Keep their original reports and review evidence available. A missing or changed artifact stops final handoff. Rigel requires fresh executable results for the archived scenarios that still describe the product. It also checks the key end-to-end paths across the current product. When a later iteration intentionally replaces an archived behavior, agree on the replacement during that iteration’s specification. Failures can become corrective roadmap items. Use `/rgx-handoff` to present the current revision, results and limits for explicit product acceptance. The receiving team gets source and operating instructions.
+
+For adopted projects, confirm the observed baseline during `/rgx-onboard` before opening a change. Existing in-flight iterations can resume with their original evidence format.
 
 ## Where Rigel keeps your work
 
