@@ -16,3 +16,5 @@ Complete `verification.md` with expected versus actual scenario results, command
 Rerun after changing application source. Run `rigel verify <id> --check` before suggesting independent review. An unavailable required target, incomplete scope, or failed check keeps this phase open even when the Makefile passed. Report the evidence paths and suggest either implementation fixes or `/rgx-review <id>`. End this phase.
 
 Use the ID and artifact paths returned by the runner. If context is blocked, stop and show its short message and next manual command in the user's language. Resolve the prerequisite before preparing or editing phase artifacts.
+
+Read the build, lint and docs target coverage printed by Rigel. A syntax-only check reports its file. A documentation entry-point check covers presence and nonempty text. Treat unreported or command-only coverage as limited to its actual evidence. Explain any missing analysis rather than presenting it as checked.

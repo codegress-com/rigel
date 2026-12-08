@@ -10,12 +10,20 @@ import tempfile
 from collections.abc import Callable, Collection
 from pathlib import Path
 
-from .artifacts import completed_text, state_path
+from .artifacts import NAME, completed_text, state_path
 from .catalog import ROOT
 
 MARKER = "coverage-v1"
 NAMED_MARKER = "coverage-v2"
 SCENARIO = r"S[1-9][0-9]*"
+TRACE_MARKER = "requirement-trace-v1"
+
+
+def requires_trace(scope: Path) -> bool:
+    marker = scope / TRACE_MARKER
+    if marker.is_symlink():
+        raise ValueError("Requirement trace marker must be a regular file.")
+    return marker.is_file()
 
 
 def requires_coverage(change: Path) -> bool:
@@ -61,7 +69,36 @@ def scenarios(specification: str) -> dict[str, set[str]]:
         raise ValueError("Unknown scenario requirements: " + ", ".join(sorted(covered - requirements)))
     if requirements - covered:
         raise ValueError("Requirements without scenarios: " + ", ".join(sorted(requirements - covered)))
+    if data_impact(specification):
+        check_data_risks(specification, cases)
     return cases
+
+
+def data_impact(specification: str) -> str | None:
+    fields = [line.partition(":")[2].strip() for line in specification.splitlines()
+              if line.startswith("Data impact:")]
+    if not fields:
+        return None
+    if len(fields) != 1 or fields[0] not in {"none", "write", "update"}:
+        raise ValueError("Record one Data impact: none, write or update.")
+    return fields[0]
+
+
+def check_data_risks(specification: str, cases: dict) -> dict:
+    impact = data_impact(specification)
+    required = {"write": {"invalid-input", "failed-write"}, "update": {"invalid-input", "failed-write", "stale-update"}}
+    risks = {}
+    for line in specification.splitlines():
+        if line.startswith("- Risk "):
+            match = re.fullmatch(rf"- Risk ([a-z-]+) ({SCENARIO})", line)
+            if not match or match[1] in risks or match[2] not in cases:
+                raise ValueError("Map each data risk to an approved scenario, for example '- Risk failed-write S2'.")
+            risks[match[1]] = match[2]
+    required_risks = required.get(impact, set())
+    if set(risks) != required_risks or len(set(risks.values())) != len(risks):
+        raise ValueError("Data impact requires a distinct scenario for each listed risk: " +
+                         (", ".join(sorted(required_risks)) or "none"))
+    return risks
 
 
 def superseded_scenarios(specification: str) -> set[str]:
@@ -94,6 +131,12 @@ def plan_coverage(root: Path, scope: str, cases: dict, tasks: dict) -> str:
             raise ValueError(f"Map {case} to one or more valid task IDs.")
         if named:
             validate_test(entry["test"])
+    if named and requires_trace(path.parent):
+        risk_tests = check_data_risks(completed_text(path.parent / "spec.md"), cases)
+        distinct = {tuple(mapping[case]["test"][key] for key in ("runner", "file", "name"))
+                    for case in risk_tests.values()}
+        if len(distinct) != len(risk_tests):
+            raise ValueError("Assign each data risk its own named framework test.")
     return hashlib.sha256(raw).hexdigest()
 
 
@@ -115,7 +158,29 @@ def validate_test(test: object) -> None:
     raise ValueError("Use a Node test, unittest Class.test_method, or Cargo integration test with its exact name.")
 
 
+JOURNEY_PREFIX = "journey/"
+
+
+def product_journeys(root: Path) -> dict:
+    path = state_path(root, "product", "regression-plan.json")
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not data:
+        raise ValueError("Map each cross-iteration journey to its outcome and named test in regression-plan.json.")
+    for identifier, item in data.items():
+        if (not NAME.fullmatch(identifier) or not isinstance(item, dict) or set(item) != {"outcome", "test"}
+                or not isinstance(item["outcome"], str) or not item["outcome"].strip()):
+            raise ValueError(f"Invalid cross-iteration journey: {identifier}.")
+        validate_test(item["test"])
+    return {f"{JOURNEY_PREFIX}{identifier}": item for identifier, item in data.items()}
+
+
 def planned_test(root: Path, scope: str, case: str) -> dict | None:
+    if scope == "_product" and case.startswith(JOURNEY_PREFIX):
+        journey = product_journeys(root).get(case)
+        if journey:
+            return journey["test"]
     change, name = case.split("/") if scope == "_product" else (scope, case)
     directory = state_path(root, "changes", change)
     if not named_coverage(directory):
@@ -229,6 +294,42 @@ def scenario_results(root: Path, scope: str, cases: Collection[str], receipt: st
     return results
 
 
+def committed_source(root: Path, filename: object) -> None:
+    from .verification import git
+
+    if not isinstance(filename, str) or not filename:
+        raise ValueError("Review trace locations must name project source files.")
+    path = Path(filename)
+    if (path.is_absolute() or path.as_posix() != filename or ":" in filename or "\\" in filename
+            or any(part in {"..", ".git", ".rigel"} for part in path.parts)
+            or any(ord(char) < 32 for char in filename)
+            or (root / path).resolve() != root / path or not (root / path).is_file()):
+        raise ValueError(f"Review trace needs a regular project source file: {filename}.")
+    if git(root, "cat-file", "-t", "HEAD:" + filename) != "blob":
+        raise ValueError(f"Review trace needs a committed source file: {filename}.")
+
+
+def review_trace(root: Path, scope: str, specification: str, traces: object) -> None:
+    cases = scenarios(specification)
+    requirements = set().union(*cases.values())
+    if not isinstance(traces, dict) or set(traces) != requirements:
+        raise ValueError("Review trace must map every approved requirement to its source and scenarios.")
+    risk_cases = set(check_data_risks(specification, cases).values())
+    for identifier, item in traces.items():
+        covered = sorted(case for case, ids in cases.items() if identifier in ids)
+        if (not isinstance(item, dict) or set(item) != {"entry", "rule", "write", "scenarios", "observation"}
+                or item["scenarios"] != covered or not isinstance(item["observation"], str) or not item["observation"].strip()
+                or (item["write"] is None and risk_cases.intersection(covered))):
+            raise ValueError(f"Trace {identifier} through entry, rule, write boundary and its reviewed scenarios.")
+        for role in ("entry", "rule", "write"):
+            if role != "write" or item[role] is not None:
+                committed_source(root, item[role])
+        for case in covered:
+            test = planned_test(root, scope, case)
+            if not test:
+                raise ValueError(f"Trace {identifier} to the named test for {case}.")
+
+
 def review_coverage(root: Path, scope: str, reviewer: str, receipt: str, results: dict) -> str:
     path = state_path(root, "changes", scope, "review-result.json")
     if not path.is_file():
@@ -248,10 +349,13 @@ def review_coverage(root: Path, scope: str, reviewer: str, receipt: str, results
     if not isinstance(findings, list):
         raise ValueError("Record the independent review findings as a list.")
     if named_coverage(path.parent):
+        specification = completed_text(path.parent / "spec.md")
+        if data_impact(specification):
+            review_trace(root, scope, specification, report.get("requirement_trace"))
         from .design_quality import check_scorecard, enabled
         from .visual import compare_visual_evidence, visual_impact
 
-        spec = completed_text(path.parent / "spec.md")
+        spec = specification
         comparisons = report.get("visual")
         compare_visual_evidence(path.parent, spec, comparisons)
         if enabled(path.parent) and visual_impact(spec) == "required":

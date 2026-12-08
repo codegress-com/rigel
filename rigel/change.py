@@ -6,7 +6,9 @@ import re
 from pathlib import Path
 
 from .artifacts import NAME, completed_text, copy_template, product_workspace, state_path
-from .coverage import NAMED_MARKER, check_superseded, coverage_marker, requires_coverage, scenarios
+from .coverage import (
+    NAMED_MARKER, TRACE_MARKER, check_superseded, coverage_marker, data_impact, requires_coverage, requires_trace, scenarios,
+)
 from .design_quality import BRIEF, MARKER as DESIGN_MARKER, PREVIEW_REVIEW, enabled as design_quality_enabled
 from .decisions import applicable_decisions, require_decisions
 from .visual import require_visual_decision, ui_targets, visual_impact, visual_state, visual_states
@@ -26,6 +28,7 @@ def add_change(root: Path, identifier: str, *, strict: bool = True) -> int:
     if strict:
         (path / NAMED_MARKER).touch()
         (path / DESIGN_MARKER).touch()
+        (path / TRACE_MARKER).touch()
     if strict and not product_workspace(root):
         from .verification import git, write_report
 
@@ -45,6 +48,8 @@ def fingerprint(path: Path) -> str:
     sources = [path / "spec.md"]
     if marker := coverage_marker(path):
         sources.append(path / marker)
+    if requires_trace(path):
+        sources.append(path / TRACE_MARKER)
     if design_quality_enabled(path):
         sources.append(path / DESIGN_MARKER)
         sources.extend(path / name for name in (BRIEF, PREVIEW_REVIEW) if (path / name).is_file())
@@ -102,6 +107,8 @@ def validate_proposal(path: Path) -> None:
     content = completed_text(path / "spec.md")
     if requires_coverage(path):
         scenarios(content)
+    if requires_trace(path) and data_impact(content) is None:
+        raise ValueError("Record Data impact: none, write or update before approval.")
     ui_targets(content)
     if visual_impact(content) == "required":
         visual_states(content)

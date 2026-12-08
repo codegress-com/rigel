@@ -13,7 +13,7 @@ from .blocked import PhaseBlocked
 from .catalog import catalog
 from .preflight import checked_preflight, copy_approved_inventory, preflight_dir, scaffold_name
 from .change import add_change, fingerprint, one_change
-from .coverage import MARKER, NAMED_MARKER, planned_test, scenario_results, scenarios, superseded_scenarios
+from .coverage import MARKER, NAMED_MARKER, planned_test, product_journeys, scenario_results, scenarios, superseded_scenarios
 from .design_quality import MARKER as DESIGN_MARKER
 from .decisions import read_decisions
 from .verification import digest_file, git, revision, run_verification, verification_snapshot, write_report
@@ -356,6 +356,12 @@ def regression_inputs(root: Path) -> str:
         if archive["schema"] == 2 and archive.get("evidence") != evidence:
             raise ValueError(f"The evidence manifest changed for archived iteration {identifier}.")
         digests.append(digest_file(state_path(root, "archive", identifier + ".json")))
+    journeys = product_journeys(root)
+    detail = completed_text(receipt_path(root, "detail.md"))
+    if "Cross-iteration regression: required" in detail.splitlines() and not journeys:
+        raise PhaseBlocked("/rgx-regression", "Record at least one named journey in regression-plan.json.", "regression")
+    if journeys:
+        digests.append(digest_file(receipt_path(root, "regression-plan.json")))
     approved = digest_file(receipt_path(root, "roadmap-approved.json"))
     return hashlib.sha256("\n".join([approved, *digests]).encode()).hexdigest()
 
@@ -399,7 +405,7 @@ def regression_scenarios(root: Path) -> list[str]:
             spec = completed_text(path / "spec.md")
             cases.update(f"{scope}/{case}" for case in scenarios(spec))
             superseded.update(superseded_scenarios(spec))
-    return sorted(cases - superseded)
+    return sorted((cases - superseded) | product_journeys(root).keys())
 
 
 def regression_evidence(root: Path, receipt: str) -> dict:

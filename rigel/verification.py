@@ -15,10 +15,11 @@ import tempfile
 from .artifacts import state_path
 from .change import approved_fingerprint, one_change
 from .coverage import requires_coverage
-from .evidence import SCAN_NAMES, TEST_NAME, checked_artifacts
+from .evidence import SCAN_NAMES, TEST_NAME, checked_artifacts, target_evidence
+from .project_runner import TARGET_REPORTS
 
 COMMAND = ("make", "verify")
-SCAN_OUTPUTS = (*SCAN_NAMES, TEST_NAME)
+SCAN_OUTPUTS = (*SCAN_NAMES, TEST_NAME, *TARGET_REPORTS.values())
 # Workflow records and generated reports can be written without changing the app.
 SOURCE_SCOPE = (
     ".",
@@ -127,9 +128,12 @@ def run_verification(root: Path, identifier: str, inputs: Callable[[], str] | No
             unchanged = False
         exit_code = result.returncode
         problems = None
+        targets = {}
         if exit_code == 0 and unchanged:
             try:
                 checked_artifacts(root, config, report.parent)
+                targets = target_evidence(config, report.parent)
+                print_target_coverage(targets)
             except (OSError, ValueError, KeyError, TypeError) as error:
                 problems = str(error)
                 print(problems)
@@ -153,6 +157,11 @@ def run_verification(root: Path, identifier: str, inputs: Callable[[], str] | No
             "scan_sha256": {
                 name: digest_file(report.parent / name)
                 for name in SCAN_NAMES if (report.parent / name).is_file()
+            },
+            "target_coverage": targets,
+            "target_sha256": {
+                name: digest_file(report.parent / name)
+                for name in TARGET_REPORTS.values() if (report.parent / name).is_file()
             },
             "test_sha256": digest_file(report.parent / TEST_NAME) if (report.parent / TEST_NAME).is_file() else None,
             "recorded_at": datetime.now(timezone.utc).isoformat(),
@@ -189,7 +198,15 @@ def verification_snapshot(root: Path, identifier: str, inputs: Callable[[], str]
         raise ValueError("The recorded scan inventory is invalid. Run verification again.")
     config = json.loads((root / ".rigel/project.json").read_text(encoding="utf-8"))
     required = checked_artifacts(root, config, report.parent, quiet=True)
-    bound = {**scans}
+    targets = target_evidence(config, report.parent)
+    artifacts = data.get("target_sha256", {})
+    expected_targets = {TARGET_REPORTS[target] for target, details in targets.items()
+                        if details["kind"] != "unreported"}
+    if (not isinstance(artifacts, dict) or set(artifacts) != expected_targets
+            or ("target_coverage" in data and data["target_coverage"] != targets)
+            or (expected_targets and "target_coverage" not in data)):
+        raise ValueError("The recorded build, lint or docs coverage changed. Run verification again.")
+    bound = {**scans, **artifacts}
     if data.get("test_sha256") is not None:
         bound[TEST_NAME] = data["test_sha256"]
     if not set(required) <= bound.keys():
@@ -203,7 +220,14 @@ def verification_snapshot(root: Path, identifier: str, inputs: Callable[[], str]
     return data, recorded
 
 
+def print_target_coverage(targets: dict) -> None:
+    for target, details in targets.items():
+        paths = ", ".join(details.get("paths", []))
+        print(f"{target} coverage: {details['kind']}" + (f" ({paths})" if paths else ""))
+
+
 def check_verification(root: Path, identifier: str) -> int:
     data, _ = verification_snapshot(root, identifier)
     print(f"Current verification: {data['commit']} (.rigel/reports/{identifier}/verification.json)")
+    print_target_coverage(data.get("target_coverage", {target: {"kind": "unreported"} for target in TARGET_REPORTS}))
     return 0

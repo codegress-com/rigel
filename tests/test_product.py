@@ -16,7 +16,7 @@ from rigel.preflight import profile_digest, scaffold_name
 from rigel.verification import digest_file
 from rigel.workflow import review_context
 
-SPEC = "# Scope\nVisual impact: none\n- R1 Manage a slot.\n- S1 [R1] The slot reflects the requested action.\n"
+SPEC = "# Scope\nVisual impact: none\nData impact: none\n- R1 Manage a slot.\n- S1 [R1] The slot reflects the requested action.\n"
 
 
 class ProductWorkflowTests(unittest.TestCase):
@@ -55,7 +55,7 @@ class ProductWorkflowTests(unittest.TestCase):
             cwd=self.root, text=True,
         ).strip()
 
-    def brief(self, ui_enabled=False):
+    def brief(self, ui_enabled=False, cross_regression=False):
         self.run_cli("init")
         self.run_cli("init")
         self.assertFalse((self.root / ".git").exists())
@@ -64,7 +64,10 @@ class ProductWorkflowTests(unittest.TestCase):
         self.assertIn("brief.md", self.run_cli("product", "new"))
         self.save(".rigel/brief.md", "Display name: Garden rota\nConversation language: Czech\n")
         self.run_cli("product", "brief")
-        self.save(".rigel/product/detail.md", f"Product UI: {'required' if ui_enabled else 'none'}\n")
+        detail = f"Product UI: {'required' if ui_enabled else 'none'}\n"
+        if cross_regression:
+            detail += "Cross-iteration regression: required\n"
+        self.save(".rigel/product/detail.md", detail)
         self.save(".rigel/product/brand.md", "Use the existing garden identity.")
 
     def seed_preflight(self, passed=True):
@@ -149,6 +152,10 @@ class ProductWorkflowTests(unittest.TestCase):
                              "dependencies": "Dependency-free fixture."},
                   "findings": [{"summary": "Missing behavior in test fixture", "blocking": True}]}
         self.save(f"{path}/review-result.json", json.dumps(result))
+        self.assertIn("Review trace", self.run_cli("checkpoint", identifier, "review", "--record", exit_code=2))
+        result["requirement_trace"] = {"R1": {"entry": "reserve.txt", "rule": "reserve.txt",
+                                       "write": None, "scenarios": ["S1"], "observation": "Fixture state matches the scenario."}}
+        self.save(f"{path}/review-result.json", json.dumps(result))
         self.assertIn("Independent review is blocked", self.run_cli("checkpoint", identifier, "review", "--record", exit_code=2))
         result["findings"] = []
         self.save(f"{path}/review-result.json", json.dumps(result))
@@ -161,7 +168,7 @@ class ProductWorkflowTests(unittest.TestCase):
         self.run_cli("checkpoint", identifier, "accept", "--record")
 
     def test_two_iterations_archive_regression_and_product_acceptance(self):
-        self.brief()
+        self.brief(cross_regression=True)
         self.assertIn("roadmap", self.run_cli("context", "spec", exit_code=2))
         self.approve_roadmap()
         self.assertIn("prerequisite", self.run_cli("context", "spec", "cancel", exit_code=2))
@@ -171,6 +178,8 @@ class ProductWorkflowTests(unittest.TestCase):
         self.save(".rigel/changes/reserve/spec.md", "Visual impact: none\n")
         self.run_cli("visual", "reserve", "none")
         self.assertIn("spec.md needs requirements", self.run_cli("approval", "reserve", exit_code=2))
+        self.save(".rigel/changes/reserve/spec.md", SPEC.replace("Data impact: none\n", ""))
+        self.assertIn("Record Data impact", self.run_cli("approval", "reserve", exit_code=2))
         self.plan("reserve")
 
         self.run_cli("scaffold")
@@ -181,6 +190,7 @@ class ProductWorkflowTests(unittest.TestCase):
         config["lockfiles"] = []
         config["dependency_free"] = "Synthetic application."
         config["test_patterns"] = ["tests/behavior.sh"]
+        config.pop("target_evidence")  # This fixture supplies its own Makefile.
         self.save(".rigel/project.json", json.dumps(config))
         self.save("tests/behavior.sh", "set -eu\ngrep -qx 'Can reserve' reserve.txt\n"
                                       "test ! -e cancel.txt || grep -qx 'Can cancel' cancel.txt\n")
@@ -199,6 +209,10 @@ class Slots(unittest.TestCase):
     @unittest.skipIf(os.environ.get("RIGEL_FIXTURE_SKIP"), "test the skip gate")
     def test_cancel(self):
         self.assertEqual(Path("cancel.txt").read_text().strip(), "Can cancel")
+
+    def test_journey(self):
+        self.test_reserve()
+        self.test_cancel()
 """)
         self.save("reserve.txt", "Can reserve\n")
         self.save("docs/usage.md", "# Usage\nReserve an available slot.\n")
@@ -220,6 +234,12 @@ class Slots(unittest.TestCase):
         self.assertIn("reserve: archived", self.status())
         self.assertIn("cancel: archived", self.status())
 
+        self.assertIn("regression-plan.json", self.run_cli("regression", exit_code=2))
+        plan = ".rigel/product/regression-plan.json"
+        journey = {"reserve-and-cancel": {"outcome": "Reserve and cancel the same slot.",
+                   "test": {"runner": "unittest", "file": "tests/scenarios.py", "name": "Slots.test_journey"}}}
+        self.save(plan, json.dumps(journey))
+
         self.save("reserve.txt", "Regressed\n")
         self.git("add", "reserve.txt")
         self.git("commit", "-qm", "Simulate regression")
@@ -228,7 +248,7 @@ class Slots(unittest.TestCase):
         self.save("reserve.txt", "Can reserve\n")
         self.git("add", "reserve.txt")
         self.git("commit", "-qm", "Restore reservations")
-        self.run_cli("regression")
+        self.assertIn("Required scenario: journey/reserve-and-cancel", self.run_cli("regression"))
         self.assertIn("product scenario results", self.run_cli("product", "handoff", exit_code=2))
         receipt = next(line.rsplit(" ", 1)[-1] for line in self.run_cli("regression", "--check").splitlines()
                        if line.startswith("Regression receipt:"))
@@ -237,6 +257,12 @@ class Slots(unittest.TestCase):
         self.assertIn("executable check", self.run_cli("regression", "--record", exit_code=2))
         self.run_scenario("_product", "reserve/S1")
         self.run_scenario("_product", "cancel/S1")
+        self.assertIn("journey/reserve-and-cancel", self.run_cli("regression", "--record", exit_code=2))
+        replacement = self.run_cli("scenario-run", "_product", "journey/reserve-and-cancel",
+                                   "--root", str(self.root), "--command", sys.executable, "-c", "pass",
+                                   root_flag=False, exit_code=2)
+        self.assertIn("without --command", replacement)
+        self.run_scenario("_product", "journey/reserve-and-cancel")
         self.run_cli("regression", "--record")
         self.run_cli("product", "handoff")
         self.save(".rigel/product/handoff.md", f"Regression receipt: {receipt}\nTarget coverage: local fixture\n"
@@ -253,7 +279,7 @@ class Slots(unittest.TestCase):
         finally:
             backup.rename(log)
         self.run_cli("product-handoff", "--check")
-        evidence = self.product / "scenario-results/reserve/S1.log"
+        evidence = self.product / "scenario-results/journey/reserve-and-cancel.log"
         original = evidence.read_bytes()
         evidence.write_bytes(b"edited")
         self.assertIn("passing executable evidence", self.run_cli("product-handoff", "--check", exit_code=2))
@@ -263,6 +289,9 @@ class Slots(unittest.TestCase):
         notes.write_text(notes.read_text() + "Additional observed scenario.\n")
         self.run_cli("regression", "--record")
         self.assertIn("record explicit final acceptance", self.run_cli("product-handoff", "--check", exit_code=2))
+        journey["reserve-and-cancel"]["outcome"] = "Changed approved regression evidence"
+        self.save(plan, json.dumps(journey))
+        self.assertIn("stale", self.run_cli("regression", "--check", exit_code=2))
 
 
     def test_adoption_and_phase_gates_apply_to_all_entry_points(self):
