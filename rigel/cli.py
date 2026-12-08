@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
+import io
 import json
 from pathlib import Path
 import shutil
@@ -12,7 +14,8 @@ import tomllib
 
 from .artifacts import CHANGE_FILES, DIRECTION_ID, NAME, completed_text, prepare, state_path, template_text
 from .catalog import ROOT, catalog
-from .change import add_change, approval
+from .change import add_change, approval, one_change
+from .coverage import requires_coverage, run_scenario, scenario_results, scenarios
 from .progress import STATES, progress, task_progress
 from .preflight import profile_preflight
 from . import product
@@ -23,7 +26,8 @@ from .context import draft_action, print_context, source_recovery
 from .skills_install import install_skills
 from .storage import run_storage
 from .verification import check_verification, git, revision, run_verification
-from .workflow import STAGES, baseline, checkpoint, next_action, present_acceptance
+from .workflow import (STAGES, baseline, checkpoint, needs_implementation, next_action,
+                       present_acceptance, require_adopted_baseline, review_context)
 
 
 def doctor() -> int:
@@ -71,8 +75,11 @@ def status(root: Path) -> int:
             git(root, "rev-parse", "--verify", "HEAD")
     except ValueError:
         print("Source revision: create the first local application commit before verification.")
-    if (state / "onboarding-baseline.md").is_file() and not (state / "specs" / "adopted-baseline.md").is_file():
-        print("Onboarding baseline needs approval: /rgx-onboard")
+    try:
+        require_adopted_baseline(root)
+    except ValueError as error:
+        print(error)
+        return 0
     changes = sorted(path for path in (state / "changes").iterdir() if path.is_dir() and (path / "spec.md").is_file()) if (state / "changes").is_dir() else []
     for path in changes:
         print(f"  {path.name}: {next_action(root, path.name)}")
@@ -216,6 +223,7 @@ def parser() -> argparse.ArgumentParser:
         command.add_argument("--root", type=Path, default=Path.cwd())
         if action == "context":
             command.add_argument("phase", choices=(*CHANGE_FILES, "init"))
+            command.add_argument("--json", action="store_true")
             command.add_argument("id", nargs="?")
         elif action == "present-acceptance":
             command.add_argument("id", nargs="?")
@@ -242,6 +250,11 @@ def parser() -> argparse.ArgumentParser:
     verify.add_argument("id", nargs="?")
     verify.add_argument("--root", type=Path, default=Path.cwd())
     verify.add_argument("--check", action="store_true")
+    scenario = commands.add_parser("scenario-run", help="Run and record an approved scenario against the current verification receipt")
+    scenario.add_argument("scope")
+    scenario.add_argument("scenario")
+    scenario.add_argument("--root", type=Path, default=Path.cwd())
+    scenario.add_argument("--command", dest="executable", nargs=argparse.REMAINDER, required=True)
     install = commands.add_parser("install-skills", help="Copy skills into an agent's skill directory")
     install.add_argument("destination", type=Path)
     install.add_argument("--dry-run", action="store_true")
@@ -249,6 +262,7 @@ def parser() -> argparse.ArgumentParser:
 
 
 def iteration_id(root: Path, identifier: str | None) -> str:
+    require_adopted_baseline(root)
     if product.managed(root):
         return product.select_iteration(root, identifier)
     if identifier is not None:
@@ -259,47 +273,104 @@ def iteration_id(root: Path, identifier: str | None) -> str:
     raise ValueError("Choose an existing change by name; run rigel status to see its ID.")
 
 
-def open_context(root: Path, phase: str, identifier: str | None) -> int:
-    if product.managed(root):
-        if phase == "handoff":
-            raise ValueError("Use /rgx-handoff for the product after /rgx-regression.")
-        if phase == "ui" and (identifier == DIRECTION_ID or (identifier is None and product.defaults_to_project_ui(root))):
-            return product.prepare_product(root, "ui")
-        identifier = product.select_iteration(root, identifier, open_new=phase == "spec")
-        gate(root, identifier, phase)
-    elif state_path(root, "project.json").is_file():
-        if phase == "spec" and identifier and not state_path(root, "changes", identifier, "spec.md").is_file():
-            if not NAME.fullmatch(identifier):
-                raise ValueError("Use a lowercase change slug.")
-            if state_path(root, "onboarding-baseline.md").is_file():
-                baseline(root, None, True)
-            add_change(root, identifier)
-        identifier = iteration_id(root, identifier)
-    return print_context(root, phase, identifier)
+class PhaseBlocked(ValueError):
+    def __init__(self, command: str, reason: str):
+        super().__init__(f"Finish {command} first. {reason}")
+        self.command = command
+
+
+def open_context(root: Path, phase: str, identifier: str | None, *, structured: bool = False) -> int:
+    details = {}
+
+    def open_phase() -> tuple[int, str | None]:
+        nonlocal identifier
+        try:
+            require_adopted_baseline(root)
+        except ValueError as error:
+            raise PhaseBlocked("/rgx-onboard", "Approve the observed baseline.") from error
+        if product.managed(root):
+            if phase == "handoff":
+                raise ValueError("Use /rgx-handoff for the product after /rgx-regression.")
+            if phase == "ui" and (identifier == DIRECTION_ID or (identifier is None and product.defaults_to_project_ui(root))):
+                identifier = DIRECTION_ID
+                return product.prepare_product(root, "ui"), product.product_next(root)
+            identifier = product.select_iteration(root, identifier, open_new=phase == "spec")
+            gate(root, identifier, phase)
+        elif state_path(root, "project.json").is_file():
+            if phase == "spec" and identifier and not one_change(root, identifier).is_dir():
+                add_change(root, identifier)
+            identifier = iteration_id(root, identifier)
+            gate(root, identifier, phase)
+        return print_context(root, phase, identifier, details=details), details.get("next")
+
+    if not structured:
+        return open_phase()[0]
+    output = io.StringIO()
+    result = {"phase": phase}
+    with contextlib.redirect_stdout(output):
+        try:
+            code, next_command = open_phase()
+            result.update(status="ready" if code == 0 else "blocked", next=next_command)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            code = 2
+            result.update(status="blocked", reason=str(error), next=getattr(error, "command", None))
+    result.update(id=details.get("id", identifier), files=details.get("files", []),
+                  coverage=details.get("coverage", False), context=output.getvalue().splitlines())
+    print(json.dumps(result))
+    return code
 
 
 def gate(root: Path, identifier: str, phase: str) -> None:
-    if phase == "handoff":
+    scope = one_change(root, identifier)
+    if not (scope / "spec.md").is_file():
+        raise PhaseBlocked(f"/rgx-spec {identifier}", "The iteration has not been opened.")
+    if phase == "handoff" and product.managed(root):
         raise ValueError("Use /rgx-handoff for the product after /rgx-regression.")
     if phase == "ui":
-        scope = state_path(root, "changes", identifier, "spec.md")
-        if visual_impact(completed_text(scope)) != "required":
+        if (product.managed(root) or requires_coverage(scope)) and visual_impact(completed_text(scope / "spec.md")) != "required":
             raise ValueError("Record a required visual impact in /rgx-spec before opening /rgx-ui.")
-    elif phase == "plan":
+    elif phase in {"plan", "implement", "verify", "review", "accept", "handoff"}:
+        prerequisite = {"plan": "spec", "implement": "plan", "verify": "implement", "review": "implement",
+                        "accept": "review", "handoff": "accept"}[phase]
+        if prerequisite == "implement" and not needs_implementation(root, scope):
+            prerequisite = "plan"
         try:
-            approval(root, identifier, None, True)
+            if prerequisite == "spec":
+                approval(root, identifier, None, True)
+            else:
+                checkpoint(root, identifier, prerequisite, False)
         except (OSError, ValueError, KeyError) as error:
-            raise ValueError(f"Finish /rgx-spec {identifier} before planning. {error}") from error
-    elif phase in {"implement", "verify", "review", "accept"}:
-        prerequisite = {"implement": "plan", "verify": "implement", "review": "implement", "accept": "review"}[phase]
-        try:
-            checkpoint(root, identifier, prerequisite, False)
-        except (OSError, ValueError, KeyError) as error:
-            raise ValueError(f"Finish /rgx-{prerequisite} {identifier} first. {error}") from error
+            raise PhaseBlocked(f"/rgx-{prerequisite} {identifier}", str(error)) from error
         if phase in {"verify", "review", "accept"}:
             revision(root.resolve())
-        if phase in {"review", "accept"}:
-            check_verification(root, identifier)
+        if phase == "review":
+            try:
+                context = review_context(root, identifier)
+                completed_text(scope / "verification.md")
+                if requires_coverage(scope):
+                    scenario_results(root, identifier, scenarios(completed_text(scope / "spec.md")),
+                                     context["Verification receipt"])
+            except (OSError, ValueError, KeyError) as error:
+                raise PhaseBlocked(f"/rgx-verify {identifier}", str(error)) from error
+
+
+def record_scenario(root: Path, scope: str, case: str, executable: list[str]) -> int:
+    if scope == product.REGRESSION_ID:
+        cases = product.regression_scenarios(root)
+
+        def binding():
+            return product.current_regression(root)[1]
+    else:
+        scope = iteration_id(root, scope)
+        gate(root, scope, "verify")
+        cases = scenarios(completed_text(one_change(root, scope) / "spec.md"))
+
+        def binding():
+            return review_context(root, scope)["Verification receipt"]
+    if case not in cases:
+        raise ValueError(f"Unknown approved scenario: {case}.")
+    return run_scenario(root, scope, case, executable, binding)
+
 
 def run(args: argparse.Namespace) -> int:
     match args.command:
@@ -325,6 +396,7 @@ def run(args: argparse.Namespace) -> int:
             if product.managed(args.root):
                 print(product.select_iteration(args.root, args.id, open_new=True))
                 return 0
+            require_adopted_baseline(args.root)
             return add_change(args.root, args.id)
         case "product":
             return product.prepare_product(args.root, args.phase)
@@ -345,8 +417,8 @@ def run(args: argparse.Namespace) -> int:
         case "product-handoff":
             return product.product_handoff(args.root, args.record, args.check)
         case "prepare":
-            if product.managed(args.root) and args.kind in CHANGE_FILES:
-                if args.kind == "ui" and args.id == DIRECTION_ID:
+            if args.kind in CHANGE_FILES:
+                if product.managed(args.root) and args.kind == "ui" and args.id == DIRECTION_ID:
                     product.prepare_product(args.root, "ui")
                 else:
                     args.id = iteration_id(args.root, args.id)
@@ -363,7 +435,7 @@ def run(args: argparse.Namespace) -> int:
         case "readiness":
             return readiness(args.root, args.check)
         case "context":
-            return open_context(args.root, args.phase, args.id)
+            return open_context(args.root, args.phase, args.id, structured=args.json)
         case "present-acceptance":
             return present_acceptance(args.root, iteration_id(args.root, args.id))
         case "source-recovery":
@@ -374,18 +446,24 @@ def run(args: argparse.Namespace) -> int:
         case "progress":
             return progress(args.root, iteration_id(args.root, args.id), *(args.set or (None, None)))
         case "visual":
-            if product.managed(args.root) and args.id != DIRECTION_ID:
+            require_adopted_baseline(args.root)
+            if args.id != DIRECTION_ID and (product.managed(args.root) or requires_coverage(one_change(args.root, args.id))):
                 identifier = iteration_id(args.root, args.id)
                 if args.action != "none":
                     gate(args.root, identifier, "ui")
             return visual(args.root, args.id, args.action, args.value, args.playwright, args.kind)
         case "storage-check":
-            return run_storage(args.root, args.id, args.url, args.adapter, args.playwright)
+            return run_storage(args.root, iteration_id(args.root, args.id), args.url, args.adapter, args.playwright)
         case "verify":
             identifier = iteration_id(args.root, args.id)
-            if product.managed(args.root):
-                gate(args.root, identifier, "verify")
-            return check_verification(args.root, identifier) if args.check else run_verification(args.root, identifier)
+            gate(args.root, identifier, "verify")
+            if args.check:
+                if requires_coverage(one_change(args.root, identifier)):
+                    gate(args.root, identifier, "review")
+                return check_verification(args.root, identifier)
+            return run_verification(args.root, identifier)
+        case "scenario-run":
+            return record_scenario(args.root, args.scope, args.scenario, args.executable)
         case "install-skills":
             return install_skills(args.destination, args.dry_run)
         case "onboard":

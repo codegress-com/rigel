@@ -126,7 +126,7 @@ class ProjectTests(unittest.TestCase):
     def test_specification_change_invalidates_approval(self):
         (self.root / "seed.txt").touch()
         adopt(self.root)
-        add_change(self.root, "add-export")
+        add_change(self.root, "add-export", strict=False)
         change = one_change(self.root, "add-export")
         with self.assertRaisesRegex(ValueError, "required fields"):
             approval(self.root, "add-export", None, False)
@@ -151,14 +151,14 @@ class ProjectTests(unittest.TestCase):
     def test_draft_parent_cannot_open_an_approvable_change(self):
         (self.root / ".rigel").mkdir()
         with self.assertRaisesRegex(ValueError, "Initialize or adopt"):
-            add_change(self.root, "add-export")
+            add_change(self.root, "add-export", strict=False)
         with self.assertRaisesRegex(ValueError, "before final approval"):
             approval(self.root, "add-export", None, False)
 
     def test_pending_visual_routes_only_after_the_scope_is_written(self):
         (self.root / ".rigel").mkdir()
         (self.root / ".rigel/project.json").write_text("{}")
-        add_change(self.root, "add-export")
+        add_change(self.root, "add-export", strict=False)
         self.assertTrue(next_action(self.root, "add-export").startswith("/rgx-spec"))
         change = one_change(self.root, "add-export")
         (change / "spec.md").write_text("# Add export\n\nVisual impact: required\n")
@@ -182,7 +182,7 @@ class ProjectTests(unittest.TestCase):
     def test_required_visual_impact_cannot_be_recorded_as_nonvisual(self):
         (self.root / ".rigel").mkdir()
         (self.root / ".rigel/project.json").write_text("{}")
-        add_change(self.root, "add-export")
+        add_change(self.root, "add-export", strict=False)
         one_change(self.root, "add-export").joinpath("spec.md").write_text("# Export\nVisual impact: required.\n")
         with self.assertRaisesRegex(ValueError, "contradicts"):
             visual(self.root, "add-export", "none", None, None, None)
@@ -194,7 +194,7 @@ class ProjectTests(unittest.TestCase):
     def test_progress_leaves_planned_tasks_unchanged(self):
         (self.root / ".rigel").mkdir()
         (self.root / ".rigel/project.json").write_text("{}")
-        add_change(self.root, "add-export")
+        add_change(self.root, "add-export", strict=False)
         tasks = one_change(self.root, "add-export") / "tasks.md"
         planned = "- [ ] T1 Add export\n- [ ] T2 Test export\n"
         tasks.write_text(planned)

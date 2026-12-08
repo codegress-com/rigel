@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 from .artifacts import NAME, completed_text, copy_template, product_workspace, state_path
+from .coverage import MARKER, check_superseded, requires_coverage, scenarios
 from .decisions import applicable_decisions, require_decisions
 from .visual import require_visual_decision, ui_targets, visual_state
 
@@ -16,11 +17,22 @@ def one_change(root: Path, identifier: str) -> Path:
     return state_path(root, "changes", identifier)
 
 
-def add_change(root: Path, identifier: str) -> int:
+def add_change(root: Path, identifier: str, *, strict: bool = True) -> int:
     path = one_change(root, identifier)
     if not state_path(root, "project.json").is_file() and not product_workspace(root):
         raise ValueError("Initialize or adopt the project before opening a change.")
     path.mkdir(exist_ok=False, parents=True)
+    if strict:
+        (path / MARKER).touch()
+    if strict and not product_workspace(root):
+        from .verification import git, write_report
+
+        try:
+            commit = git(root.resolve(), "rev-parse", "--verify", "HEAD")
+        except ValueError:
+            pass
+        else:
+            write_report(path / "start-revision.json", {"revision": commit})
     copy_template("change", path / "spec.md")
     (path / "visual-state.json").write_text('{"mode":"pending","kind":"scoped"}\n', encoding="utf-8")
     print(path)
@@ -29,6 +41,8 @@ def add_change(root: Path, identifier: str) -> int:
 
 def fingerprint(path: Path) -> str:
     sources = [path / "spec.md"]
+    if requires_coverage(path):
+        sources.append(path / MARKER)
     if (path / "visual-state.json").is_file():
         sources.append(path / "visual-state.json")
     visual = path / "ui.md"
@@ -58,6 +72,8 @@ def approval(root: Path, identifier: str, approved_digest: str | None, check: bo
         print(f"Approved inputs: {approved_fingerprint(path)}")
         return 0
     validate_proposal(path)
+    if requires_coverage(path) and product_workspace(root):
+        check_superseded(root, identifier, completed_text(path / "spec.md"))
     digest = fingerprint(path)
     stamp = state_path(root, "changes", identifier, "approved.sha256")
     presented = state_path(root, "changes", identifier, "presented.sha256")
@@ -79,6 +95,8 @@ def approval(root: Path, identifier: str, approved_digest: str | None, check: bo
 
 def validate_proposal(path: Path) -> None:
     content = completed_text(path / "spec.md")
+    if requires_coverage(path):
+        scenarios(content)
     ui_targets(content)
     require_decisions(path)
     if visual_state(path).get("mode") == "selected":

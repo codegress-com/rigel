@@ -4,6 +4,7 @@ from pathlib import Path
 import shlex
 
 from .artifacts import CHANGE_FILES, completed_text, draft_path, product_workspace, state_path
+from .coverage import requires_coverage
 from .verification import revision
 from .workflow import next_action, review_context
 
@@ -16,8 +17,15 @@ def draft_action(draft: Path) -> str:
     return "/rgx-init"
 
 
-def print_context(root: Path, phase: str, identifier: str | None) -> int:
+def print_context(root: Path, phase: str, identifier: str | None, *, details: dict | None = None) -> int:
     root = root.resolve()
+    details = {} if details is None else details
+    files = []
+    details["files"] = files
+
+    def show_path(path: Path, label: str = "") -> None:
+        files.append(str(path))
+        print(f"{label}{path}")
     if not state_path(root, "project.json").is_file() and not product_workspace(root):
         drafts = state_path(root, "drafts")
         if identifier is None or (phase == "ui" and not draft_path(root, identifier, "brief.md").is_file()):
@@ -28,16 +36,18 @@ def print_context(root: Path, phase: str, identifier: str | None) -> int:
         brief = draft_path(root, identifier, "brief.md")
         if not brief.is_file():
             raise ValueError(f"No draft found: {identifier}. Use /rgx-new.")
-        print(f"Draft: {identifier}\nNext: {draft_action(brief.parent)}")
+        details.update(id=identifier, next=draft_action(brief.parent))
+        print(f"Draft: {identifier}\nNext: {details['next']}")
         for name in ("brief.md", "spec.md", "brand.md"):
-            print(brief.parent / name)
+            show_path(brief.parent / name)
         return int(phase not in {"spec", "init"})
     if identifier is None:
         raise ValueError("Supply the project change ID.")
     scope = state_path(root, "changes", identifier)
     if not (scope / "spec.md").is_file():
         raise ValueError(f"Unknown change: {identifier}. Run rigel status.")
-    print(f"Change: {identifier}\nNext: {next_action(root, identifier)}")
+    details.update(id=identifier, next=next_action(root, identifier), coverage=requires_coverage(scope))
+    print(f"Change: {identifier}\nNext: {details['next']}")
     brief = root / ".rigel/brief.md"
     if brief.is_file():
         for line in brief.read_text(encoding="utf-8").splitlines():
@@ -45,29 +55,36 @@ def print_context(root: Path, phase: str, identifier: str | None) -> int:
                 print(line)
                 break
     for name in dict.fromkeys(("spec.md", *CHANGE_FILES.get(phase, ()))):
-        print(scope / name)
+        show_path(scope / name)
     if product_workspace(root):
         for sections in (("product", "detail.md"), ("product", "brand.md"),
                          ("product", "roadmap.json"), ("product", "direction", "ui.md"),
                          ("product", "decisions.json")):
             path = state_path(root, *sections)
             if path.is_file():
-                print(path)
+                show_path(path)
         item = scope / "roadmap-item.json"
         if item.is_file():
-            print(item)
+            show_path(item)
         for path in sorted(state_path(root, "specs", "changes").glob("*.md")):
-            print(path)
+            show_path(path)
+    if details["coverage"]:
+        if phase in {"plan", "implement", "verify", "review"}:
+            show_path(scope / "plan-coverage.json")
+        if phase in {"verify", "review"}:
+            show_path(scope / "scenario-results")
+        if phase == "review":
+            show_path(scope / "review-result.json")
     if phase == "review":
         for key, value in review_context(root, identifier).items():
             print(f"{key}: {value}")
-        print(scope / "verification.md")
+        show_path(scope / "verification.md")
         for name in ("verification.json", "verify.log", "cve.json", "licenses.json", "tests.json"):
             path = root / ".rigel/reports" / identifier / name
             if path.is_file():
-                print(path)
+                show_path(path)
         for path in sorted((scope / "implemented-ui").glob("*.png")):
-            print(f"Screenshot: {path}")
+            show_path(path, "Screenshot: ")
     if phase == "verify":
         revision(root)
     return 0

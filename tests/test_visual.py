@@ -26,7 +26,7 @@ class VisualPreviewTests(unittest.TestCase):
             manifest.write_text('{"name":"fixture"}')
             lockfile.write_text("lockfileVersion: 9.0")
             change_id = "reading-list"
-            add_change(root, change_id)
+            add_change(root, change_id, strict=False)
             prepare(root, "ui", change_id)
             change = one_change(root, change_id)
             (change / "spec.md").write_text("# Reading list with a local preview\n")
@@ -101,3 +101,11 @@ class VisualPreviewTests(unittest.TestCase):
                 check_preview(change)
             with self.assertRaisesRegex(ValueError, "rendering failed"):
                 visual(root, change_id, "render", None, kit, None)
+            plan_path = ui / "preview-plan.json"
+            scoped = json.loads(plan_path.read_text())
+            scoped.update(options=options[:1], references=[])
+            plan_path.write_text(json.dumps(scoped))
+            css.write_text(base_css)
+            self.assertEqual(visual(root, change_id, "pending", None, None, "scoped"), 0)
+            self.assertEqual(visual(root, change_id, "render", None, kit, None), 0)
+            self.assertEqual(len(list((ui / "rendered").glob("*.png"))), 4)

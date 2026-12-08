@@ -96,7 +96,7 @@ def preview_plan(change: Path) -> dict:
         raise ValueError("preview-plan.json must be an object. Run rigel preview-guide.")
     for key, expected in {"options": list, "stylesheet": str, "references": list,
                           "baseline": list, "journey": list, "primary": dict}.items():
-        if not isinstance(plan.get(key), expected) or not plan[key]:
+        if not isinstance(plan.get(key), expected) or (key != "references" and not plan[key]):
             raise ValueError(f"preview-plan.json field '{key}' requires a nonempty {expected.__name__}.")
     options = plan["options"]
     count = 3 if visual_state(change).get("kind") == "first" else 1
@@ -108,7 +108,7 @@ def preview_plan(change: Path) -> dict:
         preview_file(ui, option)
     preview_file(ui, plan["stylesheet"])
     references = plan["references"]
-    if not 3 <= len(references) <= 5:
+    if (count == 3 or references) and not 3 <= len(references) <= 5:
         raise ValueError("preview-plan.json requires three to five references.")
     urls, captures = set(), set()
     for index, item in enumerate(references, 1):

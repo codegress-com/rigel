@@ -6,11 +6,11 @@
 
 ## Requirements
 
-<!-- rigel:required Use R1, R2, … with observable outcomes. Describe actors, lifecycle, permissions, data constraints, and relevant failure or recovery behavior. -->
+<!-- rigel:required Write requirements as list items such as `- R1 Observable outcome`. Describe actors, lifecycle, permissions, data constraints, and relevant failure or recovery behavior. -->
 
 ## Acceptance scenarios
 
-<!-- rigel:required Use S1, S2, … and link each scenario to R IDs. State actor and setup, action, and observable result. Include the relevant denied, invalid, interrupted or recovery path. Name platform differences where the user experience changes. -->
+<!-- rigel:required Write scenarios as list items such as `- S1 [R1, R2] Observable result`. State actor and setup, action, and observable result. Include the relevant denied, invalid, interrupted or recovery path. Name platform differences where the user experience changes. -->
 
 ## Visual impact
 

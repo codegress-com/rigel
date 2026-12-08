@@ -266,4 +266,5 @@ def adopt(root: Path) -> None:
     root = root.resolve()
     if not root.is_dir() or not any(root.iterdir()):
         raise ValueError("Choose an existing, nonempty project directory.")
-    configure(root, detect(root), "Follow established project conventions and document any gaps discovered during onboarding.", adopted=True)
+    config = {**detect(root), "adopted": True}
+    configure(root, config, "Follow established project conventions and document any gaps discovered during onboarding.", adopted=True)

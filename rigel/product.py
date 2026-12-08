@@ -12,6 +12,7 @@ from .artifacts import DIRECTION_ID, NAME, completed_text, copy_template, produc
 from .catalog import catalog
 from .preflight import checked_preflight, copy_approved_inventory, preflight_dir, scaffold_name
 from .change import add_change, fingerprint, one_change
+from .coverage import MARKER, scenario_results, scenarios, superseded_scenarios
 from .verification import digest_file, git, revision, run_verification, verification_snapshot, write_report
 from .visual import require_visual_decision, visual_impact, visual_state
 from .workflow import check_record, field, phase_inputs
@@ -328,6 +329,8 @@ def regression(root: Path, check: bool, record: bool = False) -> int:
             data = regression_evidence(root, digest)
             write_report(receipt_path(root, "regression-reviewed.json"), data)
         print(f"Product scenario notes: {notes}")
+        for case in regression_scenarios(root):
+            print(f"Required scenario: {case}")
         return 0
     status = run_verification(root, REGRESSION_ID, lambda: regression_inputs(root))
     if status == 0:
@@ -336,13 +339,34 @@ def regression(root: Path, check: bool, record: bool = False) -> int:
     return status
 
 
+def regression_scenarios(root: Path) -> list[str]:
+    cases, superseded = set(), set()
+    for item in roadmap(root, check=True)["iterations"]:
+        scope = item["id"]
+        archive = archive_receipt(root, scope)
+        if not archive:
+            raise ValueError(f"Archive {scope} before final regression.")
+        path = one_change(root, scope)
+        marker = path / MARKER
+        manifest = archive.get("evidence", {})
+        if marker.relative_to(root.resolve()).as_posix() in manifest:
+            spec = completed_text(path / "spec.md")
+            cases.update(f"{scope}/{case}" for case in scenarios(spec))
+            superseded.update(superseded_scenarios(spec))
+    return sorted(cases - superseded)
+
+
 def regression_evidence(root: Path, receipt: str) -> dict:
     notes = receipt_path(root, "regression.md")
     content = completed_text(notes)
     field(content, "Regression receipt", receipt)
     field(content, "Target coverage")
     field(content, "Decision", "pass")
-    return {"schema": 1, "receipt": receipt, "notes": digest_file(notes)}
+    record = {"schema": 1, "receipt": receipt, "notes": digest_file(notes)}
+    cases = regression_scenarios(root)
+    if cases:
+        record["scenario_results"] = scenario_results(root, REGRESSION_ID, cases, receipt)
+    return record
 
 
 def checked_regression(root: Path) -> tuple[dict, str]:
@@ -361,6 +385,9 @@ def product_handoff(root: Path, record: str | None, check: bool) -> int:
     field(content, "Target coverage")
     data = {"schema": 1, "revision": report["commit"], "regression": receipt,
             "regression_notes": digest_file(receipt_path(root, "regression.md")), "handoff": digest_file(note)}
+    scenario_evidence = regression_evidence(root, receipt).get("scenario_results")
+    if scenario_evidence:
+        data["scenario_results"] = scenario_evidence
     digest = hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
     presented = receipt_path(root, "handoff-presented.json")
     accepted = receipt_path(root, "handoff-accepted.json")

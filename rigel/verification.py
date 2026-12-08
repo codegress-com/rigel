@@ -12,7 +12,9 @@ import shutil
 import subprocess
 import tempfile
 
+from .artifacts import state_path
 from .change import approved_fingerprint, one_change
+from .coverage import requires_coverage
 from .evidence import SCAN_NAMES, TEST_NAME, checked_artifacts
 
 COMMAND = ("make", "verify")
@@ -76,11 +78,21 @@ def write_report(destination: Path, data: dict) -> None:
             temporary.unlink(missing_ok=True)
 
 
+def implementation_binding(root: Path, identifier: str, custom_inputs: bool) -> dict:
+    if custom_inputs or not requires_coverage(one_change(root, identifier)):
+        return {}
+    checkpoint = state_path(root, "changes", identifier, "implement.json")
+    if not checkpoint.is_file():
+        raise ValueError("Record the implementation checkpoint before verification.")
+    return {"implementation_sha256": digest_file(checkpoint)}
+
+
 def run_verification(root: Path, identifier: str, inputs: Callable[[], str] | None = None) -> int:
     root = root.resolve()
     current_inputs = inputs or (lambda: approved_fingerprint(one_change(root, identifier)))
     commit = revision(root)
     specification = current_inputs()
+    implementation = implementation_binding(root, identifier, inputs is not None)
     report, log, lock = report_paths(root, identifier)
     report.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -109,7 +121,8 @@ def run_verification(root: Path, identifier: str, inputs: Callable[[], str] | No
                 COMMAND, cwd=root, env=environment, stdout=output, stderr=subprocess.STDOUT, check=False,
             )
         try:
-            unchanged = revision(root) == commit and current_inputs() == specification
+            unchanged = (revision(root) == commit and current_inputs() == specification
+                         and implementation_binding(root, identifier, inputs is not None) == implementation)
         except ValueError:
             unchanged = False
         exit_code = result.returncode
@@ -126,6 +139,7 @@ def run_verification(root: Path, identifier: str, inputs: Callable[[], str] | No
             "change": identifier,
             "commit": commit,
             "approved_spec_sha256": specification,
+            **implementation,
             "command": list(COMMAND),
             "exit_code": exit_code,
             "passed": passed,
@@ -166,6 +180,8 @@ def verification_snapshot(root: Path, identifier: str, inputs: Callable[[], str]
         raise ValueError(data.get("evidence_error") or "The last verification did not pass. Review the Makefile output.")
     if data.get("commit") != revision(root) or data.get("approved_spec_sha256") != current_inputs():
         raise ValueError("Verification is stale for this revision or specification. Run verification again.")
+    if any(data.get(key) != value for key, value in implementation_binding(root, identifier, inputs is not None).items()):
+        raise ValueError("The implementation checkpoint changed. Run verification again.")
     if not log.is_file() or data.get("log_sha256") != digest_file(log):
         raise ValueError("The recorded Makefile output is missing or changed. Run verification again.")
     scans = data.get("scan_sha256", {})

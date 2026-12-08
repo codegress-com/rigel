@@ -96,7 +96,7 @@ class StorageBrowserTests(unittest.TestCase):
             git("add", "adapter.cjs", "app", ".rigel/project.json")
             git("commit", "--quiet", "-m", "Set browser fixture")
             identifier = "store-items"
-            add_change(root, identifier)
+            add_change(root, identifier, strict=False)
             change = one_change(root, identifier)
             (change / "spec.md").write_text("# Storage\n\nVisual impact: none\nPersistence: browser-local\n")
             visual(root, identifier, "none", None, None, None)
