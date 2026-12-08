@@ -2,10 +2,14 @@ const fs = require("node:fs/promises");
 const http = require("node:http");
 const path = require("node:path");
 
-async function validate(page, steps, baseline = false) {
+async function validate(page, steps, baseline = false, capture = null) {
   for (const step of steps) {
     const target = page.locator(step.selector);
     switch (step.action) {
+      case "capture":
+        await target.waitFor({state: "visible"});
+        await capture(step.value);
+        break;
       case "text":
         await target.waitFor({state: "visible"});
         if (!(await target.innerText()).includes(step.value)) throw Error(`Unexpected text: ${step.selector}`);
@@ -81,15 +85,29 @@ async function main(ui, kit) {
         }
         await validate(page, plan.baseline, true);
         const primary = page.locator(plan.primary.selector);
-        if (await primary.evaluate(node => Boolean(node.closest('output,[role="status"],[role="alert"],[aria-live]')))) {
-          throw Error("The primary assertion must inspect the task record, outside transient feedback.");
+        async function checkRecord() {
+          if (plan.primary.record) {
+            const record = page.locator(plan.primary.record);
+            await record.waitFor({state: "visible"});
+            if (!await primary.evaluate((node, selector) => {
+              const owner = document.querySelector(selector);
+              return Boolean(owner?.matches("article,li,tr,[data-rigel-record]") && owner.contains(node));
+            }, plan.primary.record)) throw Error("The primary state must belong to its stable task record.");
+          } else if (await primary.evaluate(node => Boolean(node.closest('output,[role="status"],[role="alert"],[aria-live]')))) {
+            throw Error("Identify the stable task record with primary.record to distinguish it from transient feedback.");
+          }
         }
+        await checkRecord();
         await validate(page, [{action: "text", selector: plan.primary.selector, value: plan.primary.before}], true);
         const before = await primary.innerText();
         await checkPage(page, errors, option, label);
         const capture = path.join(ui, "rendered", `option-${index + 1}-${label}`);
         await page.screenshot({path: capture + ".png", animations: "disabled"});
-        await validate(page, plan.journey);
+        await validate(page, plan.journey, false, async label => {
+          await checkPage(page, errors, option, viewport);
+          await page.screenshot({path: capture + "-" + label + ".png", animations: "disabled"});
+        });
+        await checkRecord();
         await validate(page, [{action: "text", selector: plan.primary.selector, value: plan.primary.after}], true);
         if (before === await primary.innerText()) throw Error("The primary task record did not change.");
         await checkPage(page, errors, option, label);

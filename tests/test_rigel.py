@@ -27,7 +27,7 @@ class ProjectTests(unittest.TestCase):
         self.root = Path(temporary.name).resolve()
 
     def test_catalog_lists_all_first_profiles(self):
-        self.assertEqual(set(catalog()), {"web/nextjs", "mobile/expo", "desktop/tauri"})
+        self.assertEqual(set(catalog()), {"web/nextjs", "web/vanilla", "mobile/expo", "desktop/tauri"})
 
     def test_rule_paths_require_unique_local_markdown_files(self):
         for names in (["../data.md"], ["data.md", "data.md"]):

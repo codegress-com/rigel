@@ -68,11 +68,15 @@ def require_implemented_ui(scope: Path, specification: str) -> None:
         raise ValueError(f"Missing implemented UI evidence for: {', '.join(sorted(missing))}.")
     if len(set(data.values())) != len(data):
         raise ValueError("Capture distinct evidence for each implemented UI target.")
-    captures = set()
-    for name in data.values():
-        path = preview_file(root, name)
-        with path.open("rb") as file:
-            header = file.read(24)
+    captures = {implemented_capture(root, name) for name in data.values()}
+    if len(captures) != len(data):
+        raise ValueError("The implemented UI evidence is identical across targets.")
+
+
+def implemented_capture(root: Path, name: str) -> str:
+    path = preview_file(root, name)
+    with path.open("rb") as file:
+        header = file.read(24)
         screenshot = (path.suffix == ".png" and len(header) == 24
                       and header[:16] == b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR"
                       and all(struct.unpack(">II", header[16:24])))
@@ -82,10 +86,59 @@ def require_implemented_ui(scope: Path, specification: str) -> None:
                 trace = any(entry.endswith("trace.trace") for entry in archive.namelist())
         if not (screenshot or trace):
             raise ValueError(f"Capture a PNG or Playwright trace for implemented UI evidence: {name}.")
-        with path.open("rb") as file:
-            captures.add(hashlib.file_digest(file, "sha256").hexdigest())
-    if len(captures) != len(data):
-        raise ValueError("The implemented UI evidence is identical across targets.")
+        file.seek(0)
+        return hashlib.file_digest(file, "sha256").hexdigest()
+
+
+def visual_states(specification: str) -> set[str]:
+    fields = [line.partition(":")[2] for line in specification.splitlines() if line.startswith("UI states:")]
+    states = [state.strip() for state in fields[0].split(",")] if fields else ["initial", "outcome"]
+    if (len(fields) > 1 or any(not NAME.fullmatch(state) for state in states)
+            or len(set(states)) != len(states) or not {"initial", "outcome"} <= set(states)):
+        raise ValueError("List distinct UI states including initial and outcome.")
+    return set(states)
+
+
+def compare_visual_evidence(change: Path, specification: str, comparisons: object) -> None:
+    if visual_impact(specification) != "required":
+        return
+    root = change / "implemented-ui"
+    states = visual_states(specification)
+    targets = ui_targets(specification) or set(json.loads((root / "coverage.json").read_text(encoding="utf-8")))
+    if not isinstance(comparisons, dict) or set(comparisons) != targets:
+        raise ValueError("Review the approved and implemented UI for every target in review-result.json visual.")
+    state = visual_state(change)
+    selected = state.get("mode") == "selected"
+    if selected:
+        plan = check_preview(change)
+        index = plan["options"].index(state["value"]) + 1
+    captures = set()
+    for target, entries in comparisons.items():
+        if not isinstance(entries, dict) or set(entries) != states:
+            raise ValueError(f"Compare every approved UI state on {target}: {', '.join(sorted(states))}.")
+        for label, item in entries.items():
+            if (not isinstance(item, dict) or set(item) != {"reference", "implemented", "observation", "matches"}
+                    or not isinstance(item["observation"], str) or not item["observation"].strip()
+                    or not isinstance(item["implemented"], str)):
+                raise ValueError(f"Record the visual evidence and specific observation for {target}/{label}.")
+            if item["matches"] is not True:
+                raise ValueError(f"Resolve the visual mismatch at {target}/{label} before acceptance.")
+            if selected:
+                sizes = {"desktop": ("desktop",), "narrow": ("mobile",), "mobile": ("mobile",)}
+                suffix = "" if label == "initial" else "-" + label
+                expected = {f"rendered/option-{index}-{size}{suffix}.png"
+                            for size in sizes.get(target, ("desktop", "mobile"))}
+                if not isinstance(item["reference"], str) or item["reference"] not in expected:
+                    raise ValueError(f"Use the selected preview capture for {target}/{label}.")
+                preview_file(change / "ui", item["reference"])
+            elif item["reference"] is not None:
+                raise ValueError("Use a null reference when the preview was deferred.")
+            name = item["implemented"]
+            digest = implemented_capture(root, name)
+            if name.endswith(".png") and digest in captures:
+                raise ValueError("Capture distinct implemented screenshots for distinct visual states.")
+            if name.endswith(".png"):
+                captures.add(digest)
 
 
 
@@ -130,14 +183,20 @@ def preview_plan(change: Path) -> dict:
         raise ValueError("Benchmark URLs and captures must be distinct.")
     assertions = {"text", "count", "visible_count", "visible", "hidden"}
     actions = {"click", "fill", "select"}
+    captures = set()
     for key in ("baseline", "journey"):
         for index, step in enumerate(plan[key], 1):
             if not isinstance(step, dict) or not isinstance(step.get("selector"), str) or not step["selector"].strip():
                 raise ValueError(f"{key} step {index} needs a CSS selector.")
             action = step.get("action")
-            allowed = assertions if key == "baseline" else assertions | actions
+            allowed = assertions if key == "baseline" else assertions | actions | {"capture"}
             if not isinstance(action, str) or action not in allowed:
                 raise ValueError(f"{key} step {index} has an unsupported action.")
+            if action == "capture":
+                label = step.get("value")
+                if not isinstance(label, str) or not NAME.fullmatch(label) or label in captures | {"initial", "outcome"}:
+                    raise ValueError("Capture steps require unique UI state slugs.")
+                captures.add(label)
             if action in {"count", "visible_count"} and (type(step.get("value")) is not int or step["value"] < 0):
                 raise ValueError(f"{key} step {index} needs a nonnegative integer value.")
             if action in {"text", "fill", "select"} and not isinstance(step.get("value"), str):
@@ -150,6 +209,8 @@ def preview_plan(change: Path) -> dict:
     primary = plan["primary"]
     if not all(isinstance(primary.get(key), str) and primary[key].strip() for key in ("selector", "before", "after")):
         raise ValueError("primary requires selector, before and after text.")
+    if "record" in primary and (not isinstance(primary["record"], str) or not primary["record"].strip()):
+        raise ValueError("primary.record must identify the stable task record.")
     if primary["before"] == primary["after"]:
         raise ValueError("The primary record must have different before and after text.")
     return plan
@@ -161,11 +222,12 @@ def check_preview(change: Path) -> dict:
     record = json.loads(preview_file(ui, "rendered/receipt.json").read_text(encoding="utf-8"))
     if record["inputs"] != preview_hashes(ui) or record["options"] != plan["options"]:
         raise ValueError("Preview evidence is stale. Render the current options again.")
+    labels = [step["value"] for step in plan["journey"] if step["action"] == "capture"]
     expected = {
         f"rendered/option-{index}-{size}{suffix}.png": viewport
         for index in range(1, len(plan["options"]) + 1)
         for size, viewport in (("desktop", (1440, 1000)), ("mobile", (390, 844)))
-        for suffix in ("", "-outcome")
+        for suffix in ("", "-outcome", *("-" + label for label in labels))
     }
     if record["captures"].keys() != expected.keys():
         raise ValueError("Both desktop and mobile captures are required for every option.")
@@ -210,6 +272,10 @@ def require_visual_decision(change: Path) -> None:
         if not any(line.startswith("Visual reviewer: ") and line.partition(":")[2].strip() for line in content.splitlines()):
             raise ValueError("Record the independent Visual reviewer in ui.md.")
         if state["value"] in plan["options"]:
+            states = visual_states(completed_text(change / "spec.md"))
+            captured = {step["value"] for step in plan["journey"] if step["action"] == "capture"}
+            if missing := states - captured - {"initial", "outcome"}:
+                raise ValueError("Capture the approved intermediate UI states: " + ", ".join(sorted(missing)))
             return
     raise ValueError("A visual decision is pending. Run /rgx-ui before final approval.")
 

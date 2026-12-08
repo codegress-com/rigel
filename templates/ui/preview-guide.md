@@ -14,3 +14,5 @@ npm install --prefix "$HOME/.local/share/rigel-preview" --no-audit --no-fund pla
 ```
 
 Run `rigel visual <id> render`. The app-local runner checks the actual browser at both viewport sizes and binds the plan, sources and capture hashes. Run `rigel visual <id> command` for the same operation in a trusted local terminal if Chromium cannot launch in the coding host. Give the user the copyable command and wait for evidence. Keep the host sandbox intact.
+
+For a durable state announced through a live region, put the state inside an `article`, `li`, `tr` or `[data-rigel-record]` container and set `primary.record` to the container selector. A journey step such as `{"action":"capture","selector":"dialog","value":"confirmation"}` captures the visible intermediate state at both sizes. Use stable labels that match `UI states` in the specification.

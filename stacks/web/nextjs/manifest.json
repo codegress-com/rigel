@@ -1,7 +1,10 @@
 {
   "id": "web/nextjs",
   "description": "Next.js App Router with React, TypeScript, and Tailwind CSS",
-  "rule_files": ["data.md", "ui-and-tests.md"],
+  "rule_files": [
+    "data.md",
+    "ui-and-tests.md"
+  ],
   "generator": [
     "pnpm",
     "dlx",
@@ -18,7 +21,9 @@
     "--disable-git",
     "--no-agent-feedback"
   ],
-  "generator_config_env": ["NEXT_PRIVATE_TEST_CONFIG_DIR"],
+  "generator_config_env": [
+    "NEXT_PRIVATE_TEST_CONFIG_DIR"
+  ],
   "requirements": [
     "node",
     "pnpm"
@@ -30,7 +35,9 @@
     "run": [
       "pnpm",
       "run",
-      "dev"
+      "dev",
+      "--hostname",
+      "127.0.0.1"
     ],
     "build": [
       "pnpm",

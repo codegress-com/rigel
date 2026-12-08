@@ -48,8 +48,11 @@ try {
   assert.ok(existsSync(claudeSkill));
   const commandShim = process.platform === "win32" ? join(prefix, "rigel.cmd") : join(prefix, "bin", "rigel");
   assert.ok(existsSync(commandShim));
+  assert.match(run([launcher, "contract", "2"]).stdout, /contract: 2/);
+  assert.match(run([launcher, "contract", "1"], workspace, 2).stderr, /same installation source/);
+  assert.match(readFileSync(agentSkill, "utf8"), /rigel contract 2/);
   const profiles = run([launcher, "profiles"]).stdout;
-  for (const profile of ["web/nextjs", "mobile/expo", "desktop/tauri"]) assert.ok(profiles.includes(profile));
+  for (const profile of ["web/nextjs", "web/vanilla", "mobile/expo", "desktop/tauri"]) assert.ok(profiles.includes(profile));
   run([launcher, "prepare", "draft", "first-app", "--root", workspace]);
   assert.ok(existsSync(join(workspace, ".rigel", "drafts", "first-app", "brief.md")));
   const product = join(temp, "product workspace");

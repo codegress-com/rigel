@@ -11,7 +11,7 @@ import unittest
 
 from rigel.artifacts import prepare
 from rigel.change import add_change, approval, one_change
-from rigel.visual import check_preview, visual
+from rigel.visual import check_preview, compare_visual_evidence, visual
 
 
 @unittest.skipUnless(os.environ.get("RIGEL_TEST_PLAYWRIGHT"), "set RIGEL_TEST_PLAYWRIGHT to run Chromium")
@@ -109,3 +109,30 @@ class VisualPreviewTests(unittest.TestCase):
             self.assertEqual(visual(root, change_id, "pending", None, None, "scoped"), 0)
             self.assertEqual(visual(root, change_id, "render", None, kit, None), 0)
             self.assertEqual(len(list((ui / "rendered").glob("*.png"))), 4)
+
+            live = document.replace('<main>', '<main data-rigel-record>').replace(
+                '<p class="article">', '<p class="article" aria-live="polite">')
+            (ui / options[0]).write_text(live)
+            scoped["primary"]["record"] = "[data-rigel-record]"
+            scoped["journey"].insert(0, {"action": "capture", "selector": "button", "value": "confirmation"})
+            plan_path.write_text(json.dumps(scoped))
+            self.assertEqual(visual(root, change_id, "render", None, kit, None), 0)
+            self.assertEqual(len(list((ui / "rendered").glob("*.png"))), 6)
+            self.assertEqual(visual(root, change_id, "selected", options[0], None, None), 0)
+            scope = "Visual impact: required\nUI targets: narrow\nUI states: initial, confirmation, outcome\n"
+            evidence = change / "implemented-ui"
+            evidence.mkdir()
+            comparisons = {"narrow": {}}
+            for state in ("initial", "confirmation", "outcome"):
+                suffix = "" if state == "initial" else "-" + state
+                reference = f"rendered/option-1-mobile{suffix}.png"
+                file = evidence / f"{state}.png"
+                file.write_bytes((ui / reference).read_bytes() + state.encode())
+                comparisons["narrow"][state] = {
+                    "reference": reference, "implemented": file.name,
+                    "observation": "The task state and action are visible.", "matches": True,
+                }
+            compare_visual_evidence(change, scope, comparisons)
+            comparisons["narrow"]["confirmation"]["matches"] = False
+            with self.assertRaisesRegex(ValueError, "visual mismatch at narrow/confirmation"):
+                compare_visual_evidence(change, scope, comparisons)

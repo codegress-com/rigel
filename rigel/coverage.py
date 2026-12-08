@@ -1,23 +1,39 @@
 """Validate traceability and capture individual executable scenario results."""
 
 import hashlib
+import os
 import json
 import re
 import subprocess
+import sys
+import tempfile
 from collections.abc import Callable, Collection
 from pathlib import Path
 
 from .artifacts import completed_text, state_path
+from .catalog import ROOT
 
 MARKER = "coverage-v1"
+NAMED_MARKER = "coverage-v2"
 SCENARIO = r"S[1-9][0-9]*"
 
 
 def requires_coverage(change: Path) -> bool:
-    marker = change / MARKER
-    if marker.is_symlink():
-        raise ValueError("Coverage must use a regular marker file.")
-    return marker.is_file()
+    return bool(coverage_marker(change))
+
+
+def coverage_marker(change: Path) -> str | None:
+    for name in (NAMED_MARKER, MARKER):
+        marker = change / name
+        if marker.is_symlink():
+            raise ValueError("Coverage must use a regular marker file.")
+        if marker.is_file():
+            return name
+    return None
+
+
+def named_coverage(change: Path) -> bool:
+    return coverage_marker(change) == NAMED_MARKER
 
 
 def scenarios(specification: str) -> dict[str, set[str]]:
@@ -69,10 +85,77 @@ def plan_coverage(root: Path, scope: str, cases: dict, tasks: dict) -> str:
     mapping = json.loads(raw)
     if not isinstance(mapping, dict) or set(mapping) != set(cases):
         raise ValueError("plan-coverage.json must map every approved scenario.")
-    for case, ids in mapping.items():
+    named = named_coverage(path.parent)
+    for case, entry in mapping.items():
+        if named and (not isinstance(entry, dict) or set(entry) != {"tasks", "test"}):
+            raise ValueError(f"Map {case} to tasks and one named framework test.")
+        ids = entry["tasks"] if named else entry
         if not isinstance(ids, list) or not ids or any(not isinstance(task, str) or task not in tasks for task in ids):
             raise ValueError(f"Map {case} to one or more valid task IDs.")
+        if named:
+            validate_test(entry["test"])
     return hashlib.sha256(raw).hexdigest()
+
+
+def validate_test(test: object) -> None:
+    if (not isinstance(test, dict) or set(test) != {"runner", "file", "name"}
+            or any(not isinstance(value, str) or not value.strip() for value in test.values())):
+        raise ValueError("A scenario test requires runner, file and name.")
+    runner, filename, name = (test[key] for key in ("runner", "file", "name"))
+    path = Path(filename)
+    if path.is_absolute() or path.as_posix() != filename or ":" in filename or "\\" in filename or any(part in {"..", ".rigel", ".git"} for part in path.parts) or any(ord(ch) < 32 for ch in filename):
+        raise ValueError("Use a project-relative test file.")
+    if runner == "node" and path.suffix in {".js", ".cjs", ".mjs", ".ts"} and not any(ord(ch) < 32 for ch in name):
+        return
+    if runner == "unittest" and path.suffix == ".py" and re.fullmatch(r"[A-Za-z_]\w*\.test\w*", name):
+        return
+    if (runner == "cargo" and path.parent.name == "tests" and path.suffix == ".rs"
+            and re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_-]*", path.stem) and re.fullmatch(r"\w+(?:::\w+)*", name)):
+        return
+    raise ValueError("Use a Node test, unittest Class.test_method, or Cargo integration test with its exact name.")
+
+
+def planned_test(root: Path, scope: str, case: str) -> dict | None:
+    change, name = case.split("/") if scope == "_product" else (scope, case)
+    directory = state_path(root, "changes", change)
+    if not named_coverage(directory):
+        return None
+    path = state_path(root, "changes", change, "plan-coverage.json")
+    test = json.loads(path.read_text(encoding="utf-8"))[name]["test"]
+    validate_test(test)
+    return test
+
+
+def test_command(root: Path, test: dict, report: Path) -> list[str]:
+    from .verification import git
+
+    filename, name = test["file"], test["name"]
+    path = root / filename
+    if path.resolve() != path or not path.is_file():
+        raise ValueError(f"Commit the planned test file before verification: {filename}.")
+    saved = git(root, "rev-parse", "--verify", "HEAD:" + filename)
+    if git(root, "hash-object", "--path=" + filename, "--", filename) != saved:
+        raise ValueError(f"The planned test differs from its committed revision: {filename}.")
+    if test["runner"] == "node":
+        pattern = re.sub(r"([.\^$*+?{}\[\]\\|()])", r"\\\1", name)
+        return ["node", "--test", f"--test-name-pattern=^{pattern}$",
+                f"--test-reporter={(ROOT / 'scripts/test-reporter.mjs').as_uri()}", filename]
+    if test["runner"] == "unittest":
+        return [sys.executable, "-B", str(Path(__file__).with_name("scenario_python.py")), filename, name, str(report)]
+    manifest = path.parent.parent / "Cargo.toml"
+    if not manifest.is_file():
+        raise ValueError(f"Missing Cargo.toml for integration test {filename}.")
+    return ["cargo", "test", "--manifest-path", str(manifest), "--test", path.stem, "--", name, "--exact"]
+
+
+def test_passed(test: dict, report: Path, log: Path) -> bool:
+    if test["runner"] == "cargo":
+        lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
+        return lines.count("running 1 test") == 1 and lines.count(f"test {test['name']} ... ok") == 1
+    if not report.is_file():
+        return False
+    data = json.loads(report.read_text(encoding="utf-8"))
+    return data["tests"].count({"file": test["file"], "name": test["name"]}) == 1
 
 
 def result_paths(root: Path, scope: str, case: str) -> tuple[Path, Path]:
@@ -85,8 +168,12 @@ def result_paths(root: Path, scope: str, case: str) -> tuple[Path, Path]:
 def run_scenario(root: Path, scope: str, case: str, command: list[str], binding: Callable[[], str]) -> int:
     from .verification import digest_file, write_report
 
-    if not command:
-        raise ValueError("Supply the scenario test executable and arguments after --command.")
+    root = root.resolve()
+    test = planned_test(root, scope, case)
+    if test and command:
+        raise ValueError("This scenario uses its planned named test. Run scenario-run without --command.")
+    if not test and not command:
+        raise ValueError("This existing scenario requires its test executable and arguments after --command.")
     before = binding()
     stamp, log = result_paths(root, scope, case)
     stamp.parent.mkdir(parents=True, exist_ok=True)
@@ -97,16 +184,27 @@ def run_scenario(root: Path, scope: str, case: str, command: list[str], binding:
         raise ValueError(f"A result for {case} is already being recorded.") from error
     try:
         stamp.unlink(missing_ok=True)
-        with log.open("wb") as output:
-            result = subprocess.run(command, cwd=root, stdout=output, stderr=subprocess.STDOUT, timeout=300)
+        with tempfile.TemporaryDirectory(prefix="rigel-scenario-") as directory, log.open("wb") as output:
+            report = Path(directory) / "tests.json"
+            if test:
+                command = test_command(root, test, report)
+            environment = {**os.environ, "RIGEL_SCAN_REPORT_DIR": directory, "PYTHONDONTWRITEBYTECODE": "1"}
+            result = subprocess.run(command, cwd=root, env=environment, stdout=output,
+                                    stderr=subprocess.STDOUT, timeout=300)
+            passed = result.returncode == 0 and (not test or test_passed(test, report, log))
         if binding() != before:
             raise ValueError("Verification inputs changed while the scenario was running.")
-        write_report(stamp, {"receipt": before, "scenario": case, "command": command,
-                             "exit_code": result.returncode, "log_sha256": digest_file(log)})
+        evidence = {"receipt": before, "scenario": case, "command": command,
+                    "exit_code": result.returncode, "log_sha256": digest_file(log)}
+        if test:
+            evidence.update(test=test, test_passed=passed)
+        write_report(stamp, evidence)
+        if test and not passed:
+            print("The planned named test did not report a passing result. Open the scenario log for details.")
     finally:
         lock.rmdir()
-    print(f"{case}: {'pass' if result.returncode == 0 else 'fail'} ({log})")
-    return int(result.returncode != 0)
+    print(f"{case}: {'pass' if passed else 'fail'} ({log})")
+    return int(not passed)
 
 
 def scenario_results(root: Path, scope: str, cases: Collection[str], receipt: str) -> dict:
@@ -124,6 +222,9 @@ def scenario_results(root: Path, scope: str, cases: Collection[str], receipt: st
                 or type(result.get("exit_code")) is not int or result["exit_code"] != 0
                 or not result.get("command") or result.get("log_sha256") != digest):
             raise ValueError(f"Refresh the passing executable evidence for {case}.")
+        test = planned_test(root, scope, case)
+        if test and (result.get("test") != test or result.get("test_passed") is not True):
+            raise ValueError(f"The planned named test did not pass for {case}.")
         results[case] = {"result": hashlib.sha256(raw).hexdigest(), "log": digest}
     return results
 
@@ -146,6 +247,10 @@ def review_coverage(root: Path, scope: str, reviewer: str, receipt: str, results
     findings = report.get("findings")
     if not isinstance(findings, list):
         raise ValueError("Record the independent review findings as a list.")
+    if named_coverage(path.parent):
+        from .visual import compare_visual_evidence
+
+        compare_visual_evidence(path.parent, completed_text(path.parent / "spec.md"), report.get("visual"))
     for finding in findings:
         if (not isinstance(finding, dict) or not isinstance(finding.get("summary"), str)
                 or not finding["summary"].strip() or type(finding.get("blocking")) is not bool):

@@ -4,7 +4,7 @@
 
 ## 1. Prepare the project
 
-Run `/rgx-init` in the app folder and `/rgx-new` to record the first brief. Use `/rgx-brief` to describe the key journeys, then `/rgx-ui` to choose a shared visual direction when the app has an interface. Use `/rgx-roadmap` to approve the stack, ordered outcomes and dependencies. Before approval, the assistant checks a real starter inventory in a disposable folder. If the proposed starter is blocked, review the affected packages before choosing a supported alternative or an explicit project policy. After installation, check the actual application inventory again.
+Run `/rgx-init` in the app folder and `/rgx-new` to record the first brief. Use `/rgx-brief` to describe the key journeys, then `/rgx-ui` to choose a shared visual direction when the app has an interface. Use `/rgx-roadmap` to approve the stack, ordered outcomes and dependencies. Before approval, the assistant checks a real starter inventory in a disposable folder. If the proposed starter is blocked, review the affected packages. For a small web app, the dependency-free web profile is an option when it fits the scope. After installation, check the actual application inventory again.
 
 ## 2. Deliver each iteration
 
@@ -28,7 +28,7 @@ flowchart TD
   ARCHIVE -->|Roadmap complete| FINAL["/rgx-regression → /rgx-handoff"]
 ```
 
-The first implementation scaffolds the app in place. Each implementation ends with a committed revision. Each approved requirement has an observable scenario, each scenario is assigned to planned tasks, and Rigel records a passing executable check for each scenario on the implementation revision. Independent review checks the assertions and the code before you are asked to accept the result. Return to the spec after a material scope change. The runner records which evidence belongs to the accepted revision. Review of a visual change requires evidence of the implemented app on its agreed targets, even when the preview was deferred.
+The first implementation scaffolds the app in place. Each implementation ends with a committed revision. Each approved requirement has an observable scenario, each scenario is assigned to a specific test and planned tasks, and Rigel records the test framework’s passing result for each scenario on the implementation revision. Independent review checks the assertions and the code before you are asked to accept the result. Return to the spec after a material scope change. The runner records which evidence belongs to the accepted revision. Review of a visual change requires evidence of the implemented app on its agreed targets, even when the preview was deferred.
 
 ## 3. Verify and hand off the whole application
 

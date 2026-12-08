@@ -1,0 +1,15 @@
+{
+  "id": "web/vanilla",
+  "description": "Small web app with browser standards and Node.js built-ins, without third-party dependencies",
+  "generator": ["node", "{starter}", "{name}"],
+  "requirements": ["node"],
+  "lockfiles": [],
+  "dependency_free": "Browser standards and Node.js built-ins only.",
+  "commands": {
+    "run": ["node", "server.mjs"],
+    "install": ["node", "--version"],
+    "build": ["node", "--check", "server.mjs"],
+    "lint": ["node", "--check", "public/app.js"],
+    "test": ["node", "--test"]
+  }
+}
