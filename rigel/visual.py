@@ -13,6 +13,7 @@ import zipfile
 
 from .artifacts import NAME, change_path, completed_text, product_workspace, state_path
 from .catalog import ROOT
+from .design_quality import PREVIEW_REVIEW, check_direction, check_scorecard, enabled as design_quality_enabled
 
 
 def visual_state(change: Path) -> dict:
@@ -247,6 +248,29 @@ def check_preview(change: Path) -> dict:
     return plan
 
 
+def check_preview_quality(change: Path, option: str, plan: dict) -> None:
+    if not design_quality_enabled(change):
+        return
+    check_direction(change)
+    review = json.loads(completed_text(change / PREVIEW_REVIEW))
+    receipt_path = preview_file(change / "ui", "rendered/receipt.json")
+    receipt = hashlib.sha256(receipt_path.read_bytes()).hexdigest()
+    if (not isinstance(review, dict) or review.get("receipt") != receipt
+            or not isinstance(review.get("reviewer"), str) or not review["reviewer"].strip()
+            or not isinstance(review.get("session"), str) or not review["session"].strip()
+            or set(review) != {"receipt", "reviewer", "session", "options"}
+            or not isinstance(review.get("options"), dict) or option not in review["options"]):
+        raise ValueError("Record the independent design reviewer, current preview receipt and selected option scorecard.")
+    notes = completed_text(change / "ui.md")
+    if f"Visual reviewer: {review['reviewer']}" not in notes.splitlines():
+        raise ValueError("Match the independent reviewer in ui.md and preview-design-review.json.")
+    index = plan["options"].index(option) + 1
+    rendered = json.loads(receipt_path.read_text(encoding="utf-8"))["captures"]
+    evidence = {size: {name for name in rendered if name.startswith(f"rendered/option-{index}-{size}")}
+                for size in ("desktop", "mobile")}
+    check_scorecard(review["options"][option], evidence)
+
+
 def require_visual_decision(change: Path) -> None:
     state = visual_state(change)
     impact = visual_impact(completed_text(change / "spec.md"))
@@ -272,6 +296,7 @@ def require_visual_decision(change: Path) -> None:
         if not any(line.startswith("Visual reviewer: ") and line.partition(":")[2].strip() for line in content.splitlines()):
             raise ValueError("Record the independent Visual reviewer in ui.md.")
         if state["value"] in plan["options"]:
+            check_preview_quality(change, state["value"], plan)
             states = visual_states(completed_text(change / "spec.md"))
             captured = {step["value"] for step in plan["journey"] if step["action"] == "capture"}
             if missing := states - captured - {"initial", "outcome"}:
@@ -289,6 +314,15 @@ def visual(root: Path, identifier: str, action: str, value: str | None, kit: Pat
     ui = change / "ui"
     file = change / "visual-state.json"
     current = visual_state(change)
+    if action == "quality":
+        plan = check_preview(change)
+        options = [value] if value else plan["options"]
+        for option in options:
+            if option not in plan["options"]:
+                raise ValueError("Check an option listed in the verified preview plan.")
+            check_preview_quality(change, option, plan)
+        print(f"Visual quality pass: {', '.join(options)}")
+        return 0
     if action == "links":
         for option in check_preview(change)["options"]:
             print(preview_file(ui, option))
@@ -296,6 +330,8 @@ def visual(root: Path, identifier: str, action: str, value: str | None, kit: Pat
         print(f"Visual receipt: {receipt_hash}")
         return 0
     if action in {"render", "command"}:
+        if action == "render" and design_quality_enabled(change):
+            check_direction(change)
         default = Path.home() / ".local/share/rigel-preview/node_modules/playwright"
         kit = kit or Path(os.environ.get("RIGEL_PLAYWRIGHT", str(default)))
         args = ("visual", identifier, "render", "--root", str(root.resolve()), "--playwright", str(kit.resolve()))
@@ -339,8 +375,11 @@ def visual(root: Path, identifier: str, action: str, value: str | None, kit: Pat
     impact = visual_impact(completed_text(change / "spec.md"))
     if (action == "none" and impact == "required") or (action in {"selected", "deferred"} and impact == "none"):
         raise ValueError(f"Visual decision '{action}' contradicts the specification's Visual impact.")
-    if action == "selected" and value not in check_preview(change)["options"]:
-        raise ValueError("Select an option listed in the verified preview plan.")
+    if action == "selected":
+        plan = check_preview(change)
+        if value not in plan["options"]:
+            raise ValueError("Select an option listed in the verified preview plan.")
+        check_preview_quality(change, value, plan)
     if action == "deferred" and not (value or "").strip():
         raise ValueError("Record the reason the user explicitly approved deferring a preview.")
     state = {"mode": action, "kind": kind or current.get("kind", "scoped")}

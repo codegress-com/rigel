@@ -14,6 +14,7 @@ from .catalog import catalog
 from .preflight import checked_preflight, copy_approved_inventory, preflight_dir, scaffold_name
 from .change import add_change, fingerprint, one_change
 from .coverage import MARKER, NAMED_MARKER, planned_test, scenario_results, scenarios, superseded_scenarios
+from .design_quality import MARKER as DESIGN_MARKER
 from .decisions import read_decisions
 from .verification import digest_file, git, revision, run_verification, verification_snapshot, write_report
 from .visual import require_visual_decision, visual_impact, visual_state
@@ -35,7 +36,7 @@ def workspace(root: Path) -> int:
             raise ValueError("Choose an empty app folder, or use /rgx-onboard for an existing project.")
         marker = state_path(root, "product", "workspace.json")
         marker.parent.mkdir(parents=True, exist_ok=True)
-        write_report(marker, {"schema": 1})
+        write_report(marker, {"schema": 1, "design_quality": True})
     copy_template("draft", state_path(root, "brief.md"))
     copy_template("product", state_path(root, "product", "decisions.json"))
     print(f"Workspace: {root}")
@@ -96,6 +97,10 @@ def prepare_product(root: Path, phase: str, *, details: dict | None = None) -> i
         if field(completed_text(detail), "Product UI") != "required":
             raise PhaseBlocked("/rgx-brief", "The current brief has no project UI requirement.", "detail")
         scope = state_path(root, "product", "direction", "spec.md")
+        config = state_path(root, "product", "workspace.json")
+        if not scope.is_file() and json.loads(config.read_text(encoding="utf-8")).get("design_quality") is True:
+            direction.mkdir(exist_ok=True)
+            state_path(root, "product", "direction", DESIGN_MARKER).touch()
         copy_template("product", scope)
         show_paths(detail, brand, scope)
         current = visual_state(direction)

@@ -248,9 +248,16 @@ def review_coverage(root: Path, scope: str, reviewer: str, receipt: str, results
     if not isinstance(findings, list):
         raise ValueError("Record the independent review findings as a list.")
     if named_coverage(path.parent):
-        from .visual import compare_visual_evidence
+        from .design_quality import check_scorecard, enabled
+        from .visual import compare_visual_evidence, visual_impact
 
-        compare_visual_evidence(path.parent, completed_text(path.parent / "spec.md"), report.get("visual"))
+        spec = completed_text(path.parent / "spec.md")
+        comparisons = report.get("visual")
+        compare_visual_evidence(path.parent, spec, comparisons)
+        if enabled(path.parent) and visual_impact(spec) == "required":
+            captures = {target: {item["implemented"] for item in states.values()}
+                        for target, states in comparisons.items()}
+            check_scorecard(report.get("visual_quality"), captures)
     for finding in findings:
         if (not isinstance(finding, dict) or not isinstance(finding.get("summary"), str)
                 or not finding["summary"].strip() or type(finding.get("blocking")) is not bool):

@@ -6,6 +6,7 @@ from pathlib import Path
 
 from .artifacts import completed_text, product_workspace, state_path
 from .change import approved_fingerprint, one_change
+from .design_quality import BRIEF, MARKER as DESIGN_MARKER, PREVIEW_REVIEW, enabled as design_quality_enabled
 from .coverage import plan_coverage, requires_coverage, review_coverage, scenario_results, scenarios
 from .verification import digest_file, revision, verification_snapshot, write_report
 from .visual import require_implemented_ui, require_visual_decision, visual_impact, visual_state
@@ -123,6 +124,11 @@ def phase_inputs(root: Path, identifier: str, stage: str) -> dict:
             if visual.is_file():
                 completed_text(visual)
             inputs = {"approved_spec_sha256": approved_fingerprint(change)}
+            if design_quality_enabled(change) and visual_state(change).get("mode") == "selected":
+                inputs["design_sha256"] = {
+                    name: digest_file(change / name)
+                    for name in (DESIGN_MARKER, BRIEF, PREVIEW_REVIEW, "ui/rendered/receipt.json")
+                }
             if requires_coverage(change):
                 inputs["plan_coverage_sha256"] = plan_coverage(
                     root, identifier, scenarios(specification), task_progress(change)

@@ -254,7 +254,7 @@ def parser() -> argparse.ArgumentParser:
     task.add_argument("--set", nargs=2, metavar=("TASK", "STATE"))
     view = commands.add_parser("visual", help="Render, link, or record the visual decision")
     view.add_argument("id")
-    view.add_argument("action", choices=("pending", "none", "deferred", "selected", "render", "links", "command"))
+    view.add_argument("action", choices=("pending", "none", "deferred", "selected", "render", "links", "quality", "command"))
     view.add_argument("value", nargs="?")
     view.add_argument("--root", type=Path, default=Path.cwd())
     view.add_argument("--kind", choices=("first", "scoped"))

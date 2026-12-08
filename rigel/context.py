@@ -6,6 +6,7 @@ import shlex
 from .artifacts import CHANGE_FILES, completed_text, draft_path, product_workspace, state_path
 from .blocked import PhaseBlocked
 from .coverage import named_coverage, requires_coverage
+from .design_quality import BRIEF, PREVIEW_REVIEW, enabled as design_quality_enabled
 from .verification import revision
 from .workflow import next_action, review_context
 
@@ -72,6 +73,9 @@ def print_context(root: Path, phase: str, identifier: str | None, *, details: di
             show_path(item)
         for path in sorted(state_path(root, "specs", "changes").glob("*.md")):
             show_path(path)
+    if design_quality_enabled(scope) and phase in {"ui", "review"}:
+        show_path(scope / BRIEF)
+        show_path(scope / PREVIEW_REVIEW)
     if details["coverage"]:
         if phase in {"plan", "implement", "verify", "review"}:
             show_path(scope / "plan-coverage.json")

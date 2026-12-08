@@ -158,3 +158,13 @@ rigel decisions --set access-audience --category access --status confirmed   --a
 A restricted audience opens a separate `access-method` decision. Record how access is enforced in that entry when the user confirms it. Use scope only once an iteration exists. `rigel context <phase> --json` returns the workspace files or a blocker with a stable code, a short message and the next manual action. Czech briefs receive Czech blocker messages.
 
 Skills call `rigel contract 2` before their first phase action. Reinstall the runner and skills from the same package or source checkout if the contract check fails. For a small web app, `web/vanilla` is a dependency-free starter with a loopback-only server. Next.js also uses loopback for generated `make run` commands. Give applications a separately verified access configuration before operating them on a network.
+
+## Visual quality gate
+
+Before rendering a new visual scope, write `design-direction.md` with the task and layout, components and states, responsive behavior, and brand and tokens. Use familiar layouts, semantic color, aligned spacing and clear action hierarchy. Review actual screenshots separately from functional checks. Preview fidelity only establishes that construction followed the reference.
+
+In `preview-design-review.json`, record `receipt` (current rendered preview digest), `reviewer` (matching `ui.md`), `session` (independent review reference), and `options` (option filenames mapped to scorecards). Run `rigel visual <id> quality` before presenting options. The selected option is checked again on selection and specification approval. A changed render invalidates the scorecard.
+
+Each scorecard contains `scores` and `findings`. The score keys are `hierarchy`, `layout`, `typography`, `components`, `interaction`, and `responsive`. Each score has a 1–5 `score`, an `observation`, and an `evidence` array of rendered file paths relative to `ui/` for the preview. Include the desktop and narrow evidence across the scorecard. Findings contain `id` (for example `DQ-1`), `priority` (`P0`–`P3`), `evidence`, `summary`, `status` (`open` or `resolved`), and `resolution`. Explain why any remaining P3 is immaterial.
+
+For implementation, put the scorecard in `review-result.json` as `visual_quality` using the captured implementation files from the `visual` comparison, relative to `implemented-ui/`. The runner requires every rating to reach 4.5/5, a mean of at least 4.7/5, and resolution of every P0–P2 finding. Numeric ratings support independent judgment. They do not measure aesthetics or make a failed layout acceptable.

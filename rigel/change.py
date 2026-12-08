@@ -7,6 +7,7 @@ from pathlib import Path
 
 from .artifacts import NAME, completed_text, copy_template, product_workspace, state_path
 from .coverage import NAMED_MARKER, check_superseded, coverage_marker, requires_coverage, scenarios
+from .design_quality import BRIEF, MARKER as DESIGN_MARKER, PREVIEW_REVIEW, enabled as design_quality_enabled
 from .decisions import applicable_decisions, require_decisions
 from .visual import require_visual_decision, ui_targets, visual_impact, visual_state, visual_states
 
@@ -24,6 +25,7 @@ def add_change(root: Path, identifier: str, *, strict: bool = True) -> int:
     path.mkdir(exist_ok=False, parents=True)
     if strict:
         (path / NAMED_MARKER).touch()
+        (path / DESIGN_MARKER).touch()
     if strict and not product_workspace(root):
         from .verification import git, write_report
 
@@ -43,6 +45,9 @@ def fingerprint(path: Path) -> str:
     sources = [path / "spec.md"]
     if marker := coverage_marker(path):
         sources.append(path / marker)
+    if design_quality_enabled(path):
+        sources.append(path / DESIGN_MARKER)
+        sources.extend(path / name for name in (BRIEF, PREVIEW_REVIEW) if (path / name).is_file())
     if (path / "visual-state.json").is_file():
         sources.append(path / "visual-state.json")
     visual = path / "ui.md"

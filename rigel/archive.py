@@ -46,6 +46,8 @@ def retained_evidence(root: Path, identifier: str, commit: str) -> dict:
         verify((*reports, "tests.json"), verification["test_sha256"])
     plan = receipt((*change, "plan.json"), review["inputs"]["plan_sha256"])
     notes(plan)
+    for name, digest in plan["inputs"].get("design_sha256", {}).items():
+        verify((*change, *name.split("/")), digest)
     if review["inputs"].get("implementation_sha256"):
         implementation = receipt((*change, "implement.json"), review["inputs"]["implementation_sha256"])
         notes(implementation)
