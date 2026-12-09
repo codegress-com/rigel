@@ -48,8 +48,20 @@ def catalog(root: Path = ROOT) -> dict[str, dict]:
             for key in config_env
         ):
             raise ValueError(f"Invalid generator configuration directory variables: {identifier}")
-        for key in ("requirements", "lockfiles"):
-            argv(data[key], f"{identifier} {key}")
+        argv(data["requirements"], f"{identifier} requirements")
+        if data.get("lockfiles") == []:
+            reason = data.get("dependency_free")
+            if not isinstance(reason, str) or not reason.strip():
+                raise ValueError(f"{identifier} must declare why it has no dependency inventory.")
+        else:
+            argv(data["lockfiles"], f"{identifier} lockfiles")
+            if "dependency_free" in data:
+                raise ValueError(f"{identifier} cannot combine lockfiles with dependency_free.")
+        if "{starter}" in generator and (
+            generator.count("{starter}") != 1 or not (manifest.parent / "starter.mjs").is_file()
+            or (manifest.parent / "starter.mjs").is_symlink()
+        ):
+            raise ValueError(f"Missing regular local starter for {identifier}.")
         for lock in data["lockfiles"]:
             if Path(lock).is_absolute() or ".." in Path(lock).parts:
                 raise ValueError(f"Unsafe lockfile path: {identifier}")

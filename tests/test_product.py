@@ -107,14 +107,14 @@ class ProductWorkflowTests(unittest.TestCase):
         self.save(f".rigel/changes/{identifier}/tasks.md", "- T1 Deliver behavior and docs.")
         self.assertIn("plan-coverage.json", self.run_cli("checkpoint", identifier, "plan", "--record", exit_code=2))
         mapping = f".rigel/changes/{identifier}/plan-coverage.json"
-        self.save(mapping, '{"S1":["T999"]}')
+        test = {"runner": "unittest", "file": "tests/scenarios.py", "name": f"Slots.test_{identifier}"}
+        self.save(mapping, json.dumps({"S1": {"tasks": ["T999"], "test": test}}))
         self.assertIn("valid task IDs", self.run_cli("checkpoint", identifier, "plan", "--record", exit_code=2))
-        self.save(mapping, '{"S1":["T1"]}')
+        self.save(mapping, json.dumps({"S1": {"tasks": ["T1"], "test": test}}))
         self.run_cli("checkpoint", identifier, "plan", "--record")
 
-    def run_scenario(self, scope, case, filename, expected, exit_code=0):
-        self.run_cli("scenario-run", scope, case, "--root", str(self.root), "--command", "grep", "-qx",
-                     expected, filename, exit_code=exit_code, root_flag=False)
+    def run_scenario(self, scope, case, exit_code=0):
+        return self.run_cli("scenario-run", scope, case, exit_code=exit_code)
 
     def accept_iteration(self, identifier):
         path = f".rigel/changes/{identifier}"
@@ -127,12 +127,16 @@ class ProductWorkflowTests(unittest.TestCase):
         fields = "".join(f"{key}: {value}\n" for key, value in review_context(self.root, identifier).items())
         self.save(f"{path}/review.md", fields + "Reviewer: Synthetic review fixture\nDecision: pass\n")
         self.assertIn("executable check for S1", self.run_cli("context", "review", identifier, exit_code=2))
-        self.run_scenario(identifier, "S1", f"{identifier}.txt", "Wrong expected result", exit_code=1)
+        no_op = self.run_cli("scenario-run", identifier, "S1", "--root", str(self.root),
+                             "--command", sys.executable, "-c", "pass", exit_code=2, root_flag=False)
+        self.assertIn("without --command", no_op)
+        with patch.dict("os.environ", {"RIGEL_FIXTURE_SKIP": "1"}):
+            self.assertIn("did not report a passing result", self.run_scenario(identifier, "S1", exit_code=1))
         self.assertIn("passing executable evidence", self.run_cli("checkpoint", identifier, "review", "--record", exit_code=2))
-        self.run_scenario(identifier, "S1", f"{identifier}.txt", f"Can {identifier}")
+        self.run_scenario(identifier, "S1")
         self.run_cli("verify", identifier)
         self.assertIn("passing executable evidence", self.run_cli("verify", identifier, "--check", exit_code=2))
-        self.run_scenario(identifier, "S1", f"{identifier}.txt", f"Can {identifier}")
+        self.run_scenario(identifier, "S1")
         fields = "".join(f"{key}: {value}\n" for key, value in review_context(self.root, identifier).items())
         self.save(f"{path}/review.md", fields + "Reviewer: Synthetic review fixture\nDecision: pass\n")
         self.assertIn("review-result.json", self.run_cli("checkpoint", identifier, "review", "--record", exit_code=2))
@@ -182,6 +186,20 @@ class ProductWorkflowTests(unittest.TestCase):
                                       "test ! -e cancel.txt || grep -qx 'Can cancel' cancel.txt\n")
         self.save("Makefile", "verify:\n\t@sh tests/behavior.sh\n"
                               "\t@printf '%s' '{\"files\":[\"tests/behavior.sh\"]}' > \"$$RIGEL_SCAN_REPORT_DIR/tests.json\"\n")
+        self.save("tests/scenarios.py", """
+import os
+from pathlib import Path
+import unittest
+
+class Slots(unittest.TestCase):
+    @unittest.skipIf(os.environ.get("RIGEL_FIXTURE_SKIP"), "test the skip gate")
+    def test_reserve(self):
+        self.assertEqual(Path("reserve.txt").read_text().strip(), "Can reserve")
+
+    @unittest.skipIf(os.environ.get("RIGEL_FIXTURE_SKIP"), "test the skip gate")
+    def test_cancel(self):
+        self.assertEqual(Path("cancel.txt").read_text().strip(), "Can cancel")
+""")
         self.save("reserve.txt", "Can reserve\n")
         self.save("docs/usage.md", "# Usage\nReserve an available slot.\n")
         self.git("add", "Makefile", ".rigel/project.json", "reserve.txt", "docs", "tests", "README.md", "AGENTS.md",
@@ -217,8 +235,8 @@ class ProductWorkflowTests(unittest.TestCase):
         self.save(".rigel/product/regression.md", f"Regression receipt: {receipt}\nTarget coverage: local fixture\n"
                   "Decision: pass\nReserve and cancel workflows exercised.\n")
         self.assertIn("executable check", self.run_cli("regression", "--record", exit_code=2))
-        self.run_scenario("_product", "reserve/S1", "reserve.txt", "Can reserve")
-        self.run_scenario("_product", "cancel/S1", "cancel.txt", "Can cancel")
+        self.run_scenario("_product", "reserve/S1")
+        self.run_scenario("_product", "cancel/S1")
         self.run_cli("regression", "--record")
         self.run_cli("product", "handoff")
         self.save(".rigel/product/handoff.md", f"Regression receipt: {receipt}\nTarget coverage: local fixture\n"
@@ -277,6 +295,33 @@ class ProductWorkflowTests(unittest.TestCase):
         self.assertIn("Unknown scenario requirements: R2", self.run_cli("approval", "reserve", exit_code=2))
         self.save(filename, SPEC + "- Supersedes other/S1\n")
         self.assertIn("previously archived scenarios", self.run_cli("approval", "reserve", exit_code=2))
+
+    def test_czech_blockers_and_validated_decisions(self):
+        self.run_cli("init")
+        self.save(".rigel/brief.md", "Display name: Community library\nConversation language: Czech\n")
+        result = json.loads(self.run_cli("context", "roadmap", "--json", exit_code=2))
+        self.assertEqual((result["status"], result["code"], result["next"]), ("blocked", "detail", "/rgx-brief"))
+        self.assertIn("Nejprve doplňte", result["message"])
+        original = (self.product / "decisions.json").read_bytes()
+        self.run_cli("decisions", "--set", "access", "--category", "access", "--status", "open",
+                     "--statement", "How is membership checked?", exit_code=2)
+        self.assertEqual((self.product / "decisions.json").read_bytes(), original)
+        self.run_cli("decisions", "--set", "access", "--category", "access", "--status", "open",
+                     "--statement", "How is membership checked?", "--intent", "Jen členové.")
+        self.run_cli("decisions", "--set", "access", "--category", "access", "--status", "confirmed",
+                     "--statement", "On one computer only.")
+        data = json.loads(self.run_cli("decisions", "--check"))
+        self.assertEqual(data["decisions"][0]["intent"], "Jen členové.")
+        self.run_cli("decisions", "--set", "access-audience", "--category", "access", "--status", "confirmed",
+                     "--access-mode", "restricted", "--statement", "Only members see the list.", "--intent", "Jen členové.")
+        entries = json.loads(self.run_cli("decisions", "--check"))["decisions"]
+        method = next(item for item in entries if item["id"] == "access-method")
+        self.assertEqual(method["status"], "open")
+        context = json.loads(self.run_cli("context", "brief", "--json"))
+        self.assertTrue(any(path.endswith("product/detail.md") for path in context["files"]))
+        self.save(".rigel/product/decisions.json", '{"decisions":[{"topic":"access"}]}')
+        result = json.loads(self.run_cli("context", "brief", "--json", exit_code=2))
+        self.assertEqual((result["code"], result["next"]), ("decisions", "/rgx-brief"))
 
     def test_roadmap_requires_verified_starter_evidence_before_a_scaffold(self):
         self.brief()

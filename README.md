@@ -18,6 +18,6 @@ You can also run the setup command directly once the package is published. If yo
 
 ## Pick a starting stack
 
-[Next.js (web)](stacks/web/nextjs/guide.md) · [Expo (mobile)](stacks/mobile/expo/guide.md) · [Tauri (desktop)](stacks/desktop/tauri/guide.md)
+[Web standards](stacks/web/vanilla/guide.md) · [Next.js (web)](stacks/web/nextjs/guide.md) · [Expo (mobile)](stacks/mobile/expo/guide.md) · [Tauri (desktop)](stacks/desktop/tauri/guide.md)
 
 [Workflow](docs/workflow.md) · [Troubleshooting](docs/troubleshooting.md) · [Development](docs/development.md) · [Feedback](CONTRIBUTING.md) · [MIT License](LICENSE)

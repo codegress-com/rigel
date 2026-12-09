@@ -143,15 +143,20 @@ def scan(root: Path, config: dict, mode: str) -> int:
                     ids = ", ".join(entry["id"] for entry in record["vulnerabilities"])
                     print(f"{source}: {package['name']}@{package['version']} ({ids})")
     if mode == "licenses":
+        findings_by_license = {}
         for item in results:
-            source = item.get("source", {}).get("path", "unknown inventory")
-            print(f"License inventory: {source}")
             for record in item.get("packages", []):
                 licenses = record.get("licenses") or ["UNKNOWN"]
                 findings = record.get("license_violations") or (licenses if "UNKNOWN" in licenses else [])
-                if findings:
-                    package = record.get("package", {})
-                    print(f"  {package.get('name', 'unknown')}@{package.get('version', '?')}: {', '.join(findings)}")
+                package = record.get("package", {})
+                label = f"{package.get('name', 'unknown')}@{package.get('version', '?')}"
+                for finding in findings:
+                    findings_by_license.setdefault(finding, set()).add(label)
+        for finding, packages in sorted(findings_by_license.items()):
+            examples = ", ".join(sorted(packages)[:3])
+            print(f"  {finding}: {len(packages)} package(s), including {examples}")
+        if findings_by_license:
+            print("Open the license report for all packages and the affected inventories.")
     observed = {
         (root / item["source"]["path"]).resolve()
         for item in results if item.get("source", {}).get("path") and item.get("packages")
@@ -189,16 +194,18 @@ def run_task(root: Path, task: str) -> int:
         raise ValueError(f"Configure the {task} command in .rigel/project.json before verification.")
     if not isinstance(command, list) or not all(isinstance(part, str) and part for part in command):
         raise ValueError(f"Invalid argument list for task: {task}")
-    if (task == "test" and os.environ.get("RIGEL_SCAN_REPORT_DIR")
-            and command[-2:] == ["run", "test"] and (root / "package.json").is_file()):
-        script = json.loads((root / "package.json").read_text(encoding="utf-8")).get("scripts", {}).get("test", "")
-        args = shlex.split(script)
+    if task == "test" and os.environ.get("RIGEL_SCAN_REPORT_DIR"):
+        if command[-2:] == ["run", "test"] and (root / "package.json").is_file():
+            script = json.loads((root / "package.json").read_text(encoding="utf-8")).get("scripts", {}).get("test", "")
+            args = shlex.split(script)
+        else:
+            args = command
         reporter = root / ".rigel/tools/test-reporter.mjs"
         if args[:2] == ["node", "--test"] and reporter.is_file() and all(
             part.endswith((".js", ".cjs", ".mjs", ".ts", ".cts", ".mts")) and not part.startswith("-")
             and not any(token in part for token in ("*", "?", "[", "$")) for part in args[2:]
         ):
-            return execute(root, ("node", "--test", f"--test-reporter={reporter}", *args[2:]))
+            return execute(root, ("node", "--test", f"--test-reporter={reporter.as_uri()}", *args[2:]))
     return execute(root, command)
 
 

@@ -100,6 +100,10 @@ def prepare(root: Path, kind: str, identifier: str | None) -> int:
             except FileExistsError:
                 pass
     if kind == "ui":
+        from .design_quality import BRIEF, enabled
+
+        if enabled(path):
+            copy_template("change", path / BRIEF)
         ui = path / "ui"
         if ui.resolve() != ui:
             raise ValueError("The preview directory must stay inside the workflow scope.")

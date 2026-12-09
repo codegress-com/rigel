@@ -9,10 +9,13 @@ import tempfile
 
 from .archive import retained_evidence
 from .artifacts import DIRECTION_ID, NAME, completed_text, copy_template, product_workspace as managed, state_path
+from .blocked import PhaseBlocked
 from .catalog import catalog
 from .preflight import checked_preflight, copy_approved_inventory, preflight_dir, scaffold_name
 from .change import add_change, fingerprint, one_change
-from .coverage import MARKER, scenario_results, scenarios, superseded_scenarios
+from .coverage import MARKER, NAMED_MARKER, planned_test, scenario_results, scenarios, superseded_scenarios
+from .design_quality import MARKER as DESIGN_MARKER
+from .decisions import read_decisions
 from .verification import digest_file, git, revision, run_verification, verification_snapshot, write_report
 from .visual import require_visual_decision, visual_impact, visual_state
 from .workflow import check_record, field, phase_inputs
@@ -33,54 +36,85 @@ def workspace(root: Path) -> int:
             raise ValueError("Choose an empty app folder, or use /rgx-onboard for an existing project.")
         marker = state_path(root, "product", "workspace.json")
         marker.parent.mkdir(parents=True, exist_ok=True)
-        write_report(marker, {"schema": 1})
+        write_report(marker, {"schema": 1, "design_quality": True})
     copy_template("draft", state_path(root, "brief.md"))
     copy_template("product", state_path(root, "product", "decisions.json"))
     print(f"Workspace: {root}")
     return 0
 
 
-def prepare_product(root: Path, phase: str) -> int:
+def prepare_product(root: Path, phase: str, *, details: dict | None = None) -> int:
+    def show_paths(*paths: Path) -> None:
+        if details is not None:
+            details.setdefault("files", []).extend(map(str, paths))
+        print(*paths, sep="\n")
+
     if not managed(root):
-        raise ValueError("Start this project with /rgx-init.")
+        raise PhaseBlocked("/rgx-init", "Start this project with /rgx-init.", "initialize")
     if phase == "handoff":
-        report, receipt = checked_regression(root)
+        try:
+            report, receipt = checked_regression(root)
+        except (OSError, ValueError, KeyError) as error:
+            if isinstance(error, PhaseBlocked):
+                raise
+            raise PhaseBlocked("/rgx-regression", str(error), "regression") from error
         print(f"Current product regression: {report['commit']}\nRegression receipt: {receipt}")
         target = state_path(root, "product", "handoff.md")
         copy_template("product", target)
-        print(target)
+        show_paths(target)
         return 0
     brief = state_path(root, "brief.md")
     decisions = state_path(root, "product", "decisions.json")
     copy_template("product", decisions)
+    try:
+        ledger = read_decisions(decisions)
+    except ValueError as error:
+        raise PhaseBlocked("/rgx-new" if phase == "new" else "/rgx-brief", str(error), "decisions") from error
+    if details is not None and phase in {"new", "brief"}:
+        text = brief.read_text(encoding="utf-8")
+        details["discovery"] = {"brief": text if len(text) <= 5000 else None, "decisions": ledger}
     if phase == "new":
-        print(f"{brief}\n{decisions}")
+        show_paths(brief, decisions)
         return 0
-    completed_text(brief)
+    try:
+        completed_text(brief)
+    except ValueError as error:
+        raise PhaseBlocked("/rgx-new", str(error), "first_brief") from error
     detail = state_path(root, "product", "detail.md")
     brand = state_path(root, "product", "brand.md")
     if phase == "brief":
         copy_template("product", detail)
         copy_template("project", brand)
-        print(f"{brief}\n{detail}\n{brand}\n{decisions}")
+        show_paths(brief, detail, brand, decisions)
         return 0
-    completed_text(detail)
-    completed_text(brand)
+    try:
+        completed_text(detail)
+        completed_text(brand)
+    except ValueError as error:
+        raise PhaseBlocked("/rgx-brief", str(error), "detail") from error
     direction = state_path(root, "product", "direction")
     if phase == "ui":
         if field(completed_text(detail), "Product UI") != "required":
-            raise ValueError("The current brief has no project UI requirement. Update it with /rgx-brief if the scope changed.")
+            raise PhaseBlocked("/rgx-brief", "The current brief has no project UI requirement.", "detail")
         scope = state_path(root, "product", "direction", "spec.md")
+        config = state_path(root, "product", "workspace.json")
+        if not scope.is_file() and json.loads(config.read_text(encoding="utf-8")).get("design_quality") is True:
+            direction.mkdir(exist_ok=True)
+            state_path(root, "product", "direction", DESIGN_MARKER).touch()
         copy_template("product", scope)
-        print(f"{detail}\n{brand}\n{scope}")
+        show_paths(detail, brand, scope)
         current = visual_state(direction)
         if current:
             print(f"Project visual decision: {current['mode']} {current.get('value', '')}".rstrip())
         return 0
-    require_direction(root)
+    try:
+        require_direction(root)
+    except (OSError, ValueError, KeyError) as error:
+        command = "/rgx-brief" if "Product UI" in str(error) else "/rgx-ui"
+        raise PhaseBlocked(command, str(error), "detail" if command == "/rgx-brief" else "direction") from error
     target = state_path(root, "product", "roadmap.json")
     copy_template("product", target)
-    print(f"{detail}\n{brand}\n{direction}\n{target}")
+    show_paths(detail, brand, direction, target)
     return 0
 
 
@@ -100,6 +134,7 @@ def require_direction(root: Path) -> Path:
 
 def roadmap_inputs(root: Path) -> tuple[dict, str]:
     direction = require_direction(root)
+    read_decisions(state_path(root, "product", "decisions.json"))
     files = [state_path(root, "brief.md"), *(state_path(root, "product", name) for name in PRODUCT_FILES)]
     for path in files:
         completed_text(path)
@@ -215,32 +250,40 @@ def archive_receipt(root: Path, identifier: str) -> dict | None:
 
 
 def select_iteration(root: Path, identifier: str | None, *, open_new: bool = False) -> str:
-    items = roadmap(root, check=True)["iterations"]
+    try:
+        items = roadmap(root, check=True)["iterations"]
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        command = product_next(root)
+        code = {"/rgx-new": "first_brief", "/rgx-brief": "detail", "/rgx-ui": "direction"}.get(command, "roadmap")
+        if "starter" in str(error).lower() and code == "roadmap":
+            code = "starter"
+        raise PhaseBlocked(command, str(error), code) from error
     indexed = {item["id"]: item for item in items}
     archived = {key for key in indexed if archive_receipt(root, key)}
     active = [key for key in indexed if key not in archived and (one_change(root, key) / "spec.md").is_file()]
     if identifier is None:
         if len(active) > 1:
-            raise ValueError("Choose an active iteration by name: " + ", ".join(f"{key} ({indexed[key]['title']})" for key in active))
+            raise PhaseBlocked("/rgx-spec", "Choose an active iteration by name: " + ", ".join(
+                f"{key} ({indexed[key]['title']})" for key in active), "select")
         if active:
             return active[0]
         if not open_new:
-            raise ValueError("There is no active iteration. Start one with /rgx-spec.")
+            raise PhaseBlocked("/rgx-spec", "There is no active iteration.", "scope")
         identifier = next((key for key, item in indexed.items() if key not in archived
                            and set(item["depends_on"]) <= archived), None)
         if identifier is None:
-            raise ValueError("The agreed iterations are archived. Run /rgx-regression.")
+            raise PhaseBlocked("/rgx-regression", "The agreed iterations are archived.", "regression")
     if identifier not in indexed:
-        raise ValueError(f"Unknown roadmap iteration: {identifier}. Add it through /rgx-roadmap.")
+        raise PhaseBlocked("/rgx-roadmap", f"Unknown roadmap iteration: {identifier}.", "roadmap")
     if identifier in archived:
-        raise ValueError(f"Iteration {identifier} is archived. Use /rgx-roadmap for a follow-up.")
+        raise PhaseBlocked("/rgx-roadmap", f"Iteration {identifier} is archived.", "archived")
     missing = [key for key in indexed[identifier]["depends_on"] if key not in archived]
     if missing:
-        raise ValueError(f"Archive the prerequisite iterations first: {', '.join(missing)}.")
+        raise PhaseBlocked(f"/rgx-spec {missing[0]}", f"Archive the prerequisite iterations first: {', '.join(missing)}.", "dependency")
     path = one_change(root, identifier)
     if not (path / "spec.md").is_file():
         if not open_new:
-            raise ValueError(f"Start this iteration with /rgx-spec {identifier}.")
+            raise PhaseBlocked(f"/rgx-spec {identifier}", "This iteration has not been opened.", "scope")
         try:
             add_change(root, identifier)
             if state_path(root, "project.json").is_file():
@@ -306,7 +349,9 @@ def regression_inputs(root: Path) -> str:
         identifier = item["id"]
         archive = archive_receipt(root, identifier)
         if not archive:
-            raise ValueError(f"Archive {identifier} before final regression.")
+            scope = one_change(root, identifier)
+            command = f"/rgx-archive {identifier}" if (scope / "accept.json").is_file() else f"/rgx-spec {identifier}"
+            raise PhaseBlocked(command, f"Archive {identifier} before final regression.", "archive")
         evidence = retained_evidence(root, identifier, archive["revision"])
         if archive["schema"] == 2 and archive.get("evidence") != evidence:
             raise ValueError(f"The evidence manifest changed for archived iteration {identifier}.")
@@ -330,7 +375,8 @@ def regression(root: Path, check: bool, record: bool = False) -> int:
             write_report(receipt_path(root, "regression-reviewed.json"), data)
         print(f"Product scenario notes: {notes}")
         for case in regression_scenarios(root):
-            print(f"Required scenario: {case}")
+            method = "" if planned_test(root, REGRESSION_ID, case) else " (earlier coverage requires --command)"
+            print(f"Required scenario: {case}{method}")
         return 0
     status = run_verification(root, REGRESSION_ID, lambda: regression_inputs(root))
     if status == 0:
@@ -347,9 +393,9 @@ def regression_scenarios(root: Path) -> list[str]:
         if not archive:
             raise ValueError(f"Archive {scope} before final regression.")
         path = one_change(root, scope)
-        marker = path / MARKER
+        relative = path.relative_to(root.resolve())
         manifest = archive.get("evidence", {})
-        if marker.relative_to(root.resolve()).as_posix() in manifest:
+        if any((relative / marker).as_posix() in manifest for marker in (MARKER, NAMED_MARKER)):
             spec = completed_text(path / "spec.md")
             cases.update(f"{scope}/{case}" for case in scenarios(spec))
             superseded.update(superseded_scenarios(spec))

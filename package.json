@@ -1,6 +1,6 @@
 {
   "name": "@codegress/rigel",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A specification-driven workflow for building apps with coding agents.",
   "license": "MIT",
   "repository": {

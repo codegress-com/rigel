@@ -4,7 +4,9 @@ from pathlib import Path
 import shlex
 
 from .artifacts import CHANGE_FILES, completed_text, draft_path, product_workspace, state_path
-from .coverage import requires_coverage
+from .blocked import PhaseBlocked
+from .coverage import named_coverage, requires_coverage
+from .design_quality import BRIEF, PREVIEW_REVIEW, enabled as design_quality_enabled
 from .verification import revision
 from .workflow import next_action, review_context
 
@@ -31,7 +33,9 @@ def print_context(root: Path, phase: str, identifier: str | None, *, details: di
         if identifier is None or (phase == "ui" and not draft_path(root, identifier, "brief.md").is_file()):
             available = sorted(path.parent.name for path in drafts.glob("*/brief.md"))
             if len(available) != 1:
-                raise ValueError("Choose a draft ID, or use /rgx-new to start a draft.")
+                if not available:
+                    raise PhaseBlocked("/rgx-init", "Prepare a workspace before opening this phase.", "initialize")
+                raise PhaseBlocked("/rgx-new", "Choose a draft ID or start a draft.", "select")
             identifier = available[0]
         brief = draft_path(root, identifier, "brief.md")
         if not brief.is_file():
@@ -46,7 +50,8 @@ def print_context(root: Path, phase: str, identifier: str | None, *, details: di
     scope = state_path(root, "changes", identifier)
     if not (scope / "spec.md").is_file():
         raise ValueError(f"Unknown change: {identifier}. Run rigel status.")
-    details.update(id=identifier, next=next_action(root, identifier), coverage=requires_coverage(scope))
+    details.update(id=identifier, next=next_action(root, identifier), coverage=requires_coverage(scope),
+                   named_tests=named_coverage(scope))
     print(f"Change: {identifier}\nNext: {details['next']}")
     brief = root / ".rigel/brief.md"
     if brief.is_file():
@@ -68,6 +73,9 @@ def print_context(root: Path, phase: str, identifier: str | None, *, details: di
             show_path(item)
         for path in sorted(state_path(root, "specs", "changes").glob("*.md")):
             show_path(path)
+    if design_quality_enabled(scope) and phase in {"ui", "review"}:
+        show_path(scope / BRIEF)
+        show_path(scope / PREVIEW_REVIEW)
     if details["coverage"]:
         if phase in {"plan", "implement", "verify", "review"}:
             show_path(scope / "plan-coverage.json")

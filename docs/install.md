@@ -43,7 +43,7 @@ Each command installs the same CLI. Run `rigel setup --skills-only` afterwards t
 
 ### Check the installation
 
-Open a new terminal and run `rigel profiles`. You should see `web/nextjs`, `mobile/expo`, and `desktop/tauri`.
+Open a new terminal and run `rigel contract 2`. It should print `Rigel workflow contract: 2`. If the check fails, install the runner and skills again from the same source. Run `rigel profiles` to see the available stacks.
 
 | Agent skill directory | How to start |
 | --- | --- |

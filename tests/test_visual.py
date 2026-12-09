@@ -11,7 +11,8 @@ import unittest
 
 from rigel.artifacts import prepare
 from rigel.change import add_change, approval, one_change
-from rigel.visual import check_preview, visual
+from rigel.design_quality import DIMENSIONS, MARKER
+from rigel.visual import check_preview, compare_visual_evidence, visual
 
 
 @unittest.skipUnless(os.environ.get("RIGEL_TEST_PLAYWRIGHT"), "set RIGEL_TEST_PLAYWRIGHT to run Chromium")
@@ -109,3 +110,74 @@ class VisualPreviewTests(unittest.TestCase):
             self.assertEqual(visual(root, change_id, "pending", None, None, "scoped"), 0)
             self.assertEqual(visual(root, change_id, "render", None, kit, None), 0)
             self.assertEqual(len(list((ui / "rendered").glob("*.png"))), 4)
+
+            live = document.replace('<main>', '<main data-rigel-record>').replace(
+                '<p class="article">', '<p class="article" aria-live="polite">')
+            (ui / options[0]).write_text(live)
+            scoped["primary"]["record"] = "[data-rigel-record]"
+            scoped["journey"].insert(0, {"action": "capture", "selector": "button", "value": "confirmation"})
+            plan_path.write_text(json.dumps(scoped))
+            self.assertEqual(visual(root, change_id, "render", None, kit, None), 0)
+            self.assertEqual(len(list((ui / "rendered").glob("*.png"))), 6)
+            self.assertEqual(visual(root, change_id, "selected", options[0], None, None), 0)
+            scope = "Visual impact: required\nUI targets: narrow\nUI states: initial, confirmation, outcome\n"
+            evidence = change / "implemented-ui"
+            evidence.mkdir()
+            comparisons = {"narrow": {}}
+            for state in ("initial", "confirmation", "outcome"):
+                suffix = "" if state == "initial" else "-" + state
+                reference = f"rendered/option-1-mobile{suffix}.png"
+                file = evidence / f"{state}.png"
+                file.write_bytes((ui / reference).read_bytes() + state.encode())
+                comparisons["narrow"][state] = {
+                    "reference": reference, "implemented": file.name,
+                    "observation": "The task state and action are visible.", "matches": True,
+                }
+            compare_visual_evidence(change, scope, comparisons)
+            comparisons["narrow"]["confirmation"]["matches"] = False
+            with self.assertRaisesRegex(ValueError, "visual mismatch at narrow/confirmation"):
+                compare_visual_evidence(change, scope, comparisons)
+
+            (change / MARKER).touch()
+            direction = "# Visual direction\n\n" + "\n\n".join(
+                f"## {title}\n{body}"
+                for title, body in (
+                    ("Task and layout", "Keep the first article and its action together."),
+                    ("Components and states", "Use a labeled button and visible article status."),
+                    ("Responsive behavior", "Keep context and action visible on both widths."),
+                    ("Brand and tokens", "Use neutral surfaces and system type."),
+                )
+            )
+            (change / "design-direction.md").write_text(direction)
+            with self.assertRaisesRegex(ValueError, "preview-design-review.json"):
+                visual(root, change_id, "quality", None, None, None)
+            receipt = hashlib.sha256((ui / "rendered/receipt.json").read_bytes()).hexdigest()
+            scorecard = {
+                "scores": {name: {"score": 4.8, "observation": "The action stays beside the record.",
+                                   "evidence": ["rendered/option-1-desktop.png", "rendered/option-1-mobile.png"]}
+                           for name in DIMENSIONS},
+                "findings": [],
+            }
+            report = {"receipt": receipt, "reviewer": "Independent reviewer", "session": "separate-review",
+                      "options": {options[0]: scorecard}}
+            file = change / "preview-design-review.json"
+            scorecard["scores"]["hierarchy"]["score"] = 4.4
+            file.write_text(json.dumps(report))
+            with self.assertRaisesRegex(ValueError, "Visual quality needs rework"):
+                visual(root, change_id, "selected", options[0], None, None)
+            scorecard["scores"]["hierarchy"]["score"] = 4.8
+            finding = {"id": "DQ-1", "priority": "P2", "evidence": "rendered/option-1-mobile.png",
+                       "summary": "Primary action competes with the following content.",
+                       "status": "open", "resolution": "Give the action a clear variant."}
+            scorecard["findings"].append(finding)
+            file.write_text(json.dumps(report))
+            with self.assertRaisesRegex(ValueError, "Resolve visual finding DQ-1"):
+                visual(root, change_id, "quality", None, None, None)
+            finding["status"] = "resolved"
+            file.write_text(json.dumps(report))
+            self.assertEqual(visual(root, change_id, "quality", None, None, None), 0)
+            self.assertEqual(visual(root, change_id, "selected", options[0], None, None), 0)
+            report["receipt"] = "older-preview"
+            file.write_text(json.dumps(report))
+            with self.assertRaisesRegex(ValueError, "current preview receipt"):
+                visual(root, change_id, "quality", None, None, None)

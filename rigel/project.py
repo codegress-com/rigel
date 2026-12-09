@@ -168,7 +168,9 @@ def create(dest: Path, profile: dict, draft_id: str | None = None, *, display_na
             inputs[name] = completed_text(draft_path(dest.parent, draft_id, name))
     with tempfile.TemporaryDirectory(prefix=".rigel-init-", dir=dest.parent) as temp:
         staging = Path(temp)
-        args = [dest.name if arg == "{name}" else arg for arg in profile["generator"]]
+        profile_root = ROOT / "stacks" / profile["id"]
+        replacements = {"{name}": dest.name, "{starter}": str(profile_root / "starter.mjs")}
+        args = [replacements.get(arg, arg) for arg in profile["generator"]]
         preferences = staging / "generator-config"
         preferences.mkdir()
         environment = dict(os.environ)
@@ -189,9 +191,9 @@ def create(dest: Path, profile: dict, draft_id: str | None = None, *, display_na
             "lockfiles": profile["lockfiles"],
             "commands": profile["commands"],
             "allowed_licenses": LICENSES,
+            **({"dependency_free": profile["dependency_free"]} if profile.get("dependency_free") else {}),
             **({"test_patterns": ["src-tauri/tests/*.rs"]} if profile["id"] == "desktop/tauri" else {}),
         }
-        profile_root = ROOT / "stacks" / profile["id"]
         apply_scaffold_files(generated, profile_root, profile)
         package_file = generated / "package.json"
         if package_file.is_file():

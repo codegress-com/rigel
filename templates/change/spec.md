@@ -16,7 +16,7 @@
 
 <!-- rigel:required Record Visual impact: required or Visual impact: none on one line. For visual work link the chosen direction or explicit deferral and describe the states that affect acceptance. -->
 
-<!-- For visual work list the agreed proof targets on a UI targets: desktop, narrow line when specific targets matter. -->
+<!-- For visual work list the agreed proof targets in UI targets: desktop, narrow. Use UI states: initial, confirmation, error, outcome and include only applicable intermediate states. -->
 
 ## Constraints and open decisions
 

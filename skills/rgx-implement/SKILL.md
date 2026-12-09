@@ -5,6 +5,8 @@ description: Build the approved change in task order and prepare its source revi
 
 # Implement the change
 
+Before any phase action, run `rigel contract 2`. If it fails, stop and ask the user to run setup again from the installation source that supplied these skills. Explain the issue in their language.
+
 Use when explicitly invoked. Start with `rigel context implement <id> --json`. Run `rigel checkpoint <id> plan --check` and `rigel prepare implement <id>`. Read the accepted proposal, plan, applicable `AGENTS.md`, engineering policy, and relevant stack guide. Inspect Git state and protect the user's existing changes. For a roadmap workspace with no `.rigel/project.json`, run `rigel scaffold <id>` only after the plan check. The runner uses the approved stack and preflight inventories and preserves the workspace. Run `make doctor`, `make install`, and `rigel readiness` separately. Report or resolve blocked dependencies before implementing. Continue with the generated engineering and stack rules.
 
 Follow task order. Before adding a module, component or dependency, check who owns the behavior and which project convention already serves it. Use the stack AGENTS map for placement. Build through the normal entry point and exercise the material failure at the owning boundary. Keep app-specific compositions above shared UI atoms and verify that the normal Make test target collected the new suite. Run focused Make targets as appropriate. For a dependency change, review the lockfile diff and run `rigel readiness` after the lockfile changes. It runs both checks even if one fails. Prefer built-in test facilities for small scopes and justify a new test dependency.
@@ -13,4 +15,4 @@ Implement runnable checks for the approved scenarios using the project's test su
 
 Report completed work and any remaining blockers. For a roadmap iteration or a change with `coverage: true`, run `rigel checkpoint <id> implement --record` after confirming the clean application commit. Then suggest `/rgx-verify <id>`. End this phase.
 
-Use the ID and artifact paths returned by the runner. If context is blocked, stop and show the reason and the next manual command when available. Resolve the prerequisite before preparing or editing phase artifacts.
+Use the ID and artifact paths returned by the runner. If context is blocked, stop and show its short message and next manual command in the user's language. Resolve the prerequisite before preparing or editing phase artifacts.

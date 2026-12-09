@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 
 from .artifacts import NAME, state_path
-from .catalog import catalog
+from .catalog import ROOT, catalog
 from .project import LICENSES, create
 from .readiness import dependency_inputs, readiness, readiness_result
 from .verification import digest_file, write_report
@@ -18,7 +18,10 @@ SPDX_ID = re.compile(r"[A-Za-z0-9.+-]+")
 
 
 def profile_digest(profile: dict) -> str:
-    return hashlib.sha256(json.dumps(profile, sort_keys=True).encode()).hexdigest()
+    checksum = hashlib.sha256(json.dumps(profile, sort_keys=True).encode())
+    if "{starter}" in profile["generator"]:
+        checksum.update((ROOT / "stacks" / profile["id"] / "starter.mjs").read_bytes())
+    return checksum.hexdigest()
 
 
 def scaffold_name(root: Path) -> str:
@@ -101,8 +104,9 @@ def profile_preflight(root: Path, identifier: str, additions: list[str], rationa
         print(f"Starter preflight for {identifier}: {summary}")
         print(f"Evidence: {evidence.relative_to(root.resolve())}")
         if result:
-            print("Choose another profile or review the reported packages with the project owner. "
-                  "Use a project-only policy proposal only after they review the implications.")
+            if identifier != "web/vanilla" and identifier.startswith("web/"):
+                print("If browser standards meet the scope, check the dependency-free web/vanilla starter.")
+            print("Review the reported packages with the project owner before approving any policy exception.")
         return result
     finally:
         lock.rmdir()
@@ -143,7 +147,8 @@ def checked_preflight(root: Path, profile: dict) -> tuple[dict, str]:
         raise ValueError(f"The starter preflight is blocked for {identifier}. Review its findings before choosing the stack.")
     inventories = data.get("inventories", {})
     reports = data.get("reports", {})
-    if inventories.keys() != set(profile["lockfiles"]) or reports.keys() != {"licenses.json", "cve.json", "result.json"}:
+    expected_reports = {"result.json", "licenses.json", "cve.json"} if profile["lockfiles"] else {"result.json"}
+    if inventories.keys() != set(profile["lockfiles"]) or reports.keys() != expected_reports:
         raise ValueError("The starter preflight evidence is incomplete. Rerun it before approval.")
     for group, files in (("inventories", inventories), ("reports", reports)):
         for name, digest in files.items():

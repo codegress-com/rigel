@@ -13,9 +13,11 @@ import sys
 import tomllib
 
 from .artifacts import CHANGE_FILES, DIRECTION_ID, NAME, completed_text, prepare, state_path, template_text
+from .blocked import PhaseBlocked, blocked_result
 from .catalog import ROOT, catalog
 from .change import add_change, approval, one_change
 from .coverage import requires_coverage, run_scenario, scenario_results, scenarios
+from .decisions import ACCESS_MODES, CATEGORIES, STATUSES, edit_decisions
 from .progress import STATES, progress, task_progress
 from .preflight import profile_preflight
 from . import product
@@ -28,6 +30,9 @@ from .storage import run_storage
 from .verification import check_verification, git, revision, run_verification
 from .workflow import (STAGES, baseline, checkpoint, needs_implementation, next_action,
                        present_acceptance, require_adopted_baseline, review_context)
+
+
+WORKFLOW_CONTRACT = 2
 
 
 def doctor() -> int:
@@ -149,6 +154,20 @@ def check_docs(root: Path) -> int:
 def parser() -> argparse.ArgumentParser:
     args = argparse.ArgumentParser(prog="rigel", description=__doc__)
     commands = args.add_subparsers(dest="command", required=True)
+    contract = commands.add_parser("contract", help="Check that skills and the runner share a workflow contract")
+    contract.add_argument("required", type=int, nargs="?")
+    decisions = commands.add_parser("decisions", help="Read, validate, or update the decision ledger")
+    decisions.add_argument("--root", type=Path, default=Path.cwd())
+    decisions.add_argument("--scope")
+    action = decisions.add_mutually_exclusive_group()
+    action.add_argument("--check", action="store_true")
+    action.add_argument("--set", dest="decision_id")
+    decisions.add_argument("--category", choices=CATEGORIES)
+    decisions.add_argument("--status", choices=STATUSES)
+    decisions.add_argument("--statement")
+    decisions.add_argument("--intent")
+    decisions.add_argument("--access-mode", choices=ACCESS_MODES)
+    decisions.add_argument("--applies-to", action="append")
     commands.add_parser("profiles", help="List stack profiles")
     guide = commands.add_parser("guide", help="Read the guide for one catalog profile")
     guide.add_argument("profile")
@@ -222,7 +241,7 @@ def parser() -> argparse.ArgumentParser:
         command = commands.add_parser(action)
         command.add_argument("--root", type=Path, default=Path.cwd())
         if action == "context":
-            command.add_argument("phase", choices=(*CHANGE_FILES, "init"))
+            command.add_argument("phase", choices=(*CHANGE_FILES, "init", "new", "brief", "roadmap", "regression"))
             command.add_argument("--json", action="store_true")
             command.add_argument("id", nargs="?")
         elif action == "present-acceptance":
@@ -235,7 +254,7 @@ def parser() -> argparse.ArgumentParser:
     task.add_argument("--set", nargs=2, metavar=("TASK", "STATE"))
     view = commands.add_parser("visual", help="Render, link, or record the visual decision")
     view.add_argument("id")
-    view.add_argument("action", choices=("pending", "none", "deferred", "selected", "render", "links", "command"))
+    view.add_argument("action", choices=("pending", "none", "deferred", "selected", "render", "links", "quality", "command"))
     view.add_argument("value", nargs="?")
     view.add_argument("--root", type=Path, default=Path.cwd())
     view.add_argument("--kind", choices=("first", "scoped"))
@@ -254,7 +273,7 @@ def parser() -> argparse.ArgumentParser:
     scenario.add_argument("scope")
     scenario.add_argument("scenario")
     scenario.add_argument("--root", type=Path, default=Path.cwd())
-    scenario.add_argument("--command", dest="executable", nargs=argparse.REMAINDER, required=True)
+    scenario.add_argument("--command", dest="executable", nargs=argparse.REMAINDER, default=[])
     install = commands.add_parser("install-skills", help="Copy skills into an agent's skill directory")
     install.add_argument("destination", type=Path)
     install.add_argument("--dry-run", action="store_true")
@@ -273,12 +292,6 @@ def iteration_id(root: Path, identifier: str | None) -> str:
     raise ValueError("Choose an existing change by name; run rigel status to see its ID.")
 
 
-class PhaseBlocked(ValueError):
-    def __init__(self, command: str, reason: str):
-        super().__init__(f"Finish {command} first. {reason}")
-        self.command = command
-
-
 def open_context(root: Path, phase: str, identifier: str | None, *, structured: bool = False) -> int:
     details = {}
 
@@ -287,13 +300,18 @@ def open_context(root: Path, phase: str, identifier: str | None, *, structured: 
         try:
             require_adopted_baseline(root)
         except ValueError as error:
-            raise PhaseBlocked("/rgx-onboard", "Approve the observed baseline.") from error
+            raise PhaseBlocked("/rgx-onboard", "Approve the observed baseline.", "onboard") from error
+        if phase in {"new", "brief", "roadmap"}:
+            return product.prepare_product(root, phase, details=details), None
         if product.managed(root):
+            if phase == "regression":
+                product.regression_inputs(root)
+                return 0, "/rgx-regression"
             if phase == "handoff":
-                raise ValueError("Use /rgx-handoff for the product after /rgx-regression.")
+                return product.prepare_product(root, "handoff", details=details), "/rgx-handoff"
             if phase == "ui" and (identifier == DIRECTION_ID or (identifier is None and product.defaults_to_project_ui(root))):
                 identifier = DIRECTION_ID
-                return product.prepare_product(root, "ui"), product.product_next(root)
+                return product.prepare_product(root, "ui", details=details), product.product_next(root)
             identifier = product.select_iteration(root, identifier, open_new=phase == "spec")
             gate(root, identifier, phase)
         elif state_path(root, "project.json").is_file():
@@ -313,9 +331,11 @@ def open_context(root: Path, phase: str, identifier: str | None, *, structured: 
             result.update(status="ready" if code == 0 else "blocked", next=next_command)
         except (OSError, ValueError, KeyError, TypeError) as error:
             code = 2
-            result.update(status="blocked", reason=str(error), next=getattr(error, "command", None))
+            result.update(blocked_result(root, error, f"/rgx-{phase}"))
     result.update(id=details.get("id", identifier), files=details.get("files", []),
-                  coverage=details.get("coverage", False), context=output.getvalue().splitlines())
+                  coverage=details.get("coverage", False), named_tests=details.get("named_tests", False), context=output.getvalue().splitlines())
+    if "discovery" in details:
+        result["discovery"] = details["discovery"]
     print(json.dumps(result))
     return code
 
@@ -323,12 +343,12 @@ def open_context(root: Path, phase: str, identifier: str | None, *, structured: 
 def gate(root: Path, identifier: str, phase: str) -> None:
     scope = one_change(root, identifier)
     if not (scope / "spec.md").is_file():
-        raise PhaseBlocked(f"/rgx-spec {identifier}", "The iteration has not been opened.")
+        raise PhaseBlocked(f"/rgx-spec {identifier}", "The iteration has not been opened.", "scope")
     if phase == "handoff" and product.managed(root):
         raise ValueError("Use /rgx-handoff for the product after /rgx-regression.")
     if phase == "ui":
         if (product.managed(root) or requires_coverage(scope)) and visual_impact(completed_text(scope / "spec.md")) != "required":
-            raise ValueError("Record a required visual impact in /rgx-spec before opening /rgx-ui.")
+            raise PhaseBlocked(f"/rgx-spec {identifier}", "Record a required visual impact before opening UI.", "scope")
     elif phase in {"plan", "implement", "verify", "review", "accept", "handoff"}:
         prerequisite = {"plan": "spec", "implement": "plan", "verify": "implement", "review": "implement",
                         "accept": "review", "handoff": "accept"}[phase]
@@ -340,9 +360,14 @@ def gate(root: Path, identifier: str, phase: str) -> None:
             else:
                 checkpoint(root, identifier, prerequisite, False)
         except (OSError, ValueError, KeyError) as error:
-            raise PhaseBlocked(f"/rgx-{prerequisite} {identifier}", str(error)) from error
+            code = {"spec": "scope", "plan": "plan", "implement": "implementation",
+                    "review": "review", "accept": "acceptance"}[prerequisite]
+            raise PhaseBlocked(f"/rgx-{prerequisite} {identifier}", str(error), code) from error
         if phase in {"verify", "review", "accept"}:
-            revision(root.resolve())
+            try:
+                revision(root.resolve())
+            except ValueError as error:
+                raise PhaseBlocked(f"/rgx-implement {identifier}", str(error), "implementation") from error
         if phase == "review":
             try:
                 context = review_context(root, identifier)
@@ -351,7 +376,7 @@ def gate(root: Path, identifier: str, phase: str) -> None:
                     scenario_results(root, identifier, scenarios(completed_text(scope / "spec.md")),
                                      context["Verification receipt"])
             except (OSError, ValueError, KeyError) as error:
-                raise PhaseBlocked(f"/rgx-verify {identifier}", str(error)) from error
+                raise PhaseBlocked(f"/rgx-verify {identifier}", str(error), "verification") from error
 
 
 def record_scenario(root: Path, scope: str, case: str, executable: list[str]) -> int:
@@ -374,6 +399,27 @@ def record_scenario(root: Path, scope: str, case: str, executable: list[str]) ->
 
 def run(args: argparse.Namespace) -> int:
     match args.command:
+        case "contract":
+            if args.required is not None and args.required != WORKFLOW_CONTRACT:
+                raise ValueError("Runner and skills use different workflow contracts. Run setup from the same installation source.")
+            print(f"Rigel workflow contract: {WORKFLOW_CONTRACT}")
+            return 0
+        case "decisions":
+            if args.decision_id is None and any((args.category, args.status, args.statement, args.intent, args.applies_to, args.access_mode)):
+                raise ValueError("Use --set <id> to supply decision fields.")
+            entry = None
+            if args.decision_id is not None:
+                entry = {"id": args.decision_id, "category": args.category,
+                         "status": args.status, "statement": args.statement}
+                if args.intent is not None:
+                    entry["intent"] = args.intent
+                if args.access_mode is not None:
+                    entry["access_mode"] = args.access_mode
+                if args.applies_to is not None:
+                    entry["applies_to"] = args.applies_to
+            if args.scope:
+                args.scope = iteration_id(args.root, args.scope)
+            return edit_decisions(args.root, args.scope, entry)
         case "profiles" | "validate-catalog":
             profiles = catalog()
             for name, profile in profiles.items():

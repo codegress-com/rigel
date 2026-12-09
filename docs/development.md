@@ -135,10 +135,36 @@ Bump the version in the repository through a PR. Merge to `main`, then open **Ac
 
 `rigel context <phase> [id] --json` returns the resolved ID, phase status, workspace paths, coverage flag and next action when available. A blocked request exits nonzero and includes the reason. The slash commands remain the manual entry points.
 
-Write `- R1 Observable requirement` and `- S1 [R1] Scenario with an observable result` in the specification. Specify which tasks cover each scenario in `plan-coverage.json`, for example `{"S1":["T1","T2"]}`. If a roadmap iteration intentionally replaces an archived behavior, add `- Supersedes <iteration>/S1` to the new specification and describe the replacement behavior before approval.
+Write `- R1 Observable requirement` and `- S1 [R1] Scenario with an observable result` in the specification. Map each scenario to tasks and an exact test in `plan-coverage.json`:
 
-After Make verification, use `rigel scenario-run <id> S1 --command <executable> <arguments>` to run a committed test that asserts the scenario. Pass the executable and arguments individually. The runner captures output and exit status, binds them to the current verification receipt, and retains them under the iteration. For final regression, use `_product` as the scope and the qualified scenario ID printed by `rigel regression`, for example `reserve/S1`.
+```json
+{"S1":{"tasks":["T1"],"test":{"runner":"node","file":"tests/slots.test.mjs","name":"reserves an available slot"}}}
+```
 
-The independent reviewer records the reviewer name, separate session reference, verification receipt, per-scenario result digests, observations about implementation, engineering rules and dependencies, and findings in `review-result.json`. The shipped `rgx-review` skill contains the field names and an example. Passing evidence binds the review to the current results. The reviewer must read the assertions to establish that they exercise the approved behavior. User acceptance remains a separate decision on the presented result. Local hashes establish currentness and integrity relative to other receipts, while the review and approval identities are supplied by the participants.
+The test must be committed with the application source. Use `node` with a top-level test name, `unittest` with `Class.test_method`, or `cargo` with an integration test in `tests/<target>.rs` and the exact Rust test name. Other stacks can use a black-box harness in one of these frameworks. After Make verification, run `rigel scenario-run <id> S1`. Rigel checks the framework result for that specific test and binds it to the verification receipt. Review still checks that the assertion exercises the approved behavior. Older coverage records use task arrays and retain their original `--command` interface.
 
-Existing changes and archives created before these evidence fields remain readable with their original formats.
+Final regression identifies cases by change and scenario, for example `rigel scenario-run _product reserve/S1`. If a roadmap iteration intentionally replaces an archived behavior, identify the prior case with `- Supersedes <iteration>/S1` in the presented specification.
+
+The independent reviewer records the session, receipt, scenario digests, observations and findings in `review-result.json`. For visual work specify `UI states: initial, confirmation, error, outcome` with the applicable intermediate states. Capture intermediate states with `{"action":"capture","selector":"dialog","value":"confirmation"}` in the preview journey. A stable record containing an accessible live status can declare its container with `primary.record`. The review's `visual` map records every approved target and state, the selected preview image or explicit deferral, the implemented image or trace, an observation and a match decision. The hashes verify the reviewed artifacts and revision. Approval and reviewer identities come from the participants.
+
+## Discovery decisions and runner compatibility
+
+Run `rigel decisions --check` at the end of each discovery phase. Record the user's original words with `--intent` and the decision or remaining question with `--statement`. For example:
+
+```sh
+rigel decisions --set access-audience --category access --status confirmed   --access-mode restricted --statement "Only association members can use the app."   --intent "Jen členové spolku."
+```
+
+A restricted audience opens a separate `access-method` decision. Record how access is enforced in that entry when the user confirms it. Use scope only once an iteration exists. `rigel context <phase> --json` returns the workspace files or a blocker with a stable code, a short message and the next manual action. Czech briefs receive Czech blocker messages.
+
+Skills call `rigel contract 2` before their first phase action. Reinstall the runner and skills from the same package or source checkout if the contract check fails. For a small web app, `web/vanilla` is a dependency-free starter with a loopback-only server. Next.js also uses loopback for generated `make run` commands. Give applications a separately verified access configuration before operating them on a network.
+
+## Visual quality gate
+
+Before rendering a new visual scope, write `design-direction.md` with the task and layout, components and states, responsive behavior, and brand and tokens. Use familiar layouts, semantic color, aligned spacing and clear action hierarchy. Review actual screenshots separately from functional checks. Preview fidelity only establishes that construction followed the reference.
+
+In `preview-design-review.json`, record `receipt` (current rendered preview digest), `reviewer` (matching `ui.md`), `session` (independent review reference), and `options` (option filenames mapped to scorecards). Run `rigel visual <id> quality` before presenting options. The selected option is checked again on selection and specification approval. A changed render invalidates the scorecard.
+
+Each scorecard contains `scores` and `findings`. The score keys are `hierarchy`, `layout`, `typography`, `components`, `interaction`, and `responsive`. Each score has a 1–5 `score`, an `observation`, and an `evidence` array of rendered file paths relative to `ui/` for the preview. Include the desktop and narrow evidence across the scorecard. Findings contain `id` (for example `DQ-1`), `priority` (`P0`–`P3`), `evidence`, `summary`, `status` (`open` or `resolved`), and `resolution`. Explain why any remaining P3 is immaterial.
+
+For implementation, put the scorecard in `review-result.json` as `visual_quality` using the captured implementation files from the `visual` comparison, relative to `implemented-ui/`. The runner requires every rating to reach 4.5/5, a mean of at least 4.7/5, and resolution of every P0–P2 finding. Numeric ratings support independent judgment. They do not measure aesthetics or make a failed layout acceptable.

@@ -6,9 +6,10 @@ import re
 from pathlib import Path
 
 from .artifacts import NAME, completed_text, copy_template, product_workspace, state_path
-from .coverage import MARKER, check_superseded, requires_coverage, scenarios
+from .coverage import NAMED_MARKER, check_superseded, coverage_marker, requires_coverage, scenarios
+from .design_quality import BRIEF, MARKER as DESIGN_MARKER, PREVIEW_REVIEW, enabled as design_quality_enabled
 from .decisions import applicable_decisions, require_decisions
-from .visual import require_visual_decision, ui_targets, visual_state
+from .visual import require_visual_decision, ui_targets, visual_impact, visual_state, visual_states
 
 
 def one_change(root: Path, identifier: str) -> Path:
@@ -23,7 +24,8 @@ def add_change(root: Path, identifier: str, *, strict: bool = True) -> int:
         raise ValueError("Initialize or adopt the project before opening a change.")
     path.mkdir(exist_ok=False, parents=True)
     if strict:
-        (path / MARKER).touch()
+        (path / NAMED_MARKER).touch()
+        (path / DESIGN_MARKER).touch()
     if strict and not product_workspace(root):
         from .verification import git, write_report
 
@@ -41,8 +43,11 @@ def add_change(root: Path, identifier: str, *, strict: bool = True) -> int:
 
 def fingerprint(path: Path) -> str:
     sources = [path / "spec.md"]
-    if requires_coverage(path):
-        sources.append(path / MARKER)
+    if marker := coverage_marker(path):
+        sources.append(path / marker)
+    if design_quality_enabled(path):
+        sources.append(path / DESIGN_MARKER)
+        sources.extend(path / name for name in (BRIEF, PREVIEW_REVIEW) if (path / name).is_file())
     if (path / "visual-state.json").is_file():
         sources.append(path / "visual-state.json")
     visual = path / "ui.md"
@@ -98,6 +103,8 @@ def validate_proposal(path: Path) -> None:
     if requires_coverage(path):
         scenarios(content)
     ui_targets(content)
+    if visual_impact(content) == "required":
+        visual_states(content)
     require_decisions(path)
     if visual_state(path).get("mode") == "selected":
         stale = re.search(r"\b(no visual reference has been selected|visual direction (is |remains )?pending)\b", content, re.I)

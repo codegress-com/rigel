@@ -109,7 +109,7 @@ function setup(args) {
     const status = runPython(python, ["install-skills", destination]);
     if (status !== 0) return status;
   }
-  console.log("Open a new terminal to run 'rigel profiles', then restart your coding agent and open 'rgx-status'.");
+  console.log("Open a new terminal to run 'rigel contract 2', then restart your coding agent and open 'rgx-status'.");
   return 0;
 }
 
