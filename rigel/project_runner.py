@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 from pathlib import Path
 import shutil
@@ -28,12 +29,88 @@ def execute(root: Path, argv: list[str] | tuple[str, ...]) -> int:
     return subprocess.run(argv, cwd=root, check=False).returncode
 
 
+NODE_VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
+NODE_BUILTIN = re.compile(r"node:[a-z][a-z0-9_]*(?:/[a-z][a-z0-9_]*)*")
+NODE_PROBE = """
+const missing = process.argv.slice(1).filter(name => {
+  try {
+    require(name);
+    return false;
+  } catch {
+    return true;
+  }
+});
+process.stdout.write(JSON.stringify({version: process.versions.node, missing}));
+"""
+
+
+def node_runtime_requirements(config: dict) -> dict | None:
+    if "node_runtime" not in config:
+        return None
+    rule = config["node_runtime"]
+    if (not isinstance(rule, dict) or not rule or not rule.keys() <= {"minimum_version", "builtins"}
+            or "node" not in config["requirements"]):
+        raise ValueError("node_runtime requires node in requirements and a minimum_version or builtins.")
+    if "minimum_version" in rule:
+        minimum = rule["minimum_version"]
+        if not isinstance(minimum, str) or not NODE_VERSION.fullmatch(minimum):
+            raise ValueError("node_runtime.minimum_version must use major.minor.patch.")
+    if "builtins" in rule:
+        builtins = rule["builtins"]
+        if (not isinstance(builtins, list) or not builtins or any(
+                not isinstance(name, str) or not NODE_BUILTIN.fullmatch(name) for name in builtins)
+                or len(builtins) != len(set(builtins))):
+            raise ValueError("node_runtime.builtins must list distinct node: built-in modules.")
+    return rule
+
+
+def node_runtime_status(config: dict) -> tuple[bool, str] | None:
+    rule = node_runtime_requirements(config)
+    if rule is None:
+        return None
+    minimum = rule.get("minimum_version")
+    builtins = rule.get("builtins", [])
+    required = " and ".join(filter(None, [f"{minimum} or newer" if minimum else "", ", ".join(builtins)]))
+    recovery = f"Install or activate a compatible Node.js on PATH (required: {required})."
+    node = shutil.which("node")
+    if node is None:
+        return False, f"Node.js was not found. {recovery}"
+    try:
+        process = subprocess.run([node, "-e", NODE_PROBE, "--", *builtins], capture_output=True,
+                                 text=True, check=True, timeout=10)
+        result = json.loads(process.stdout)
+        version = NODE_VERSION.fullmatch(result["version"])
+        missing = result["missing"]
+        if (not version or not isinstance(missing, list)
+                or any(name not in builtins for name in missing)):
+            raise ValueError("Invalid Node.js probe result.")
+    except (OSError, ValueError, TypeError, KeyError, subprocess.SubprocessError):
+        return False, f"Could not verify the Node.js version or built-ins. {recovery}"
+    actual = version.group()
+    problems = []
+    if minimum and tuple(map(int, version.groups())) < tuple(map(int, minimum.split("."))):
+        problems.append(f"requires at least {minimum}")
+    if missing:
+        problems.append("missing built-ins: " + ", ".join(missing))
+    if problems:
+        return False, f"Node.js {actual} ({', '.join(problems)}). {recovery}"
+    return True, f"Node.js {actual}" + (f" with {', '.join(builtins)}" if builtins else "")
+
+
 def doctor(config: dict) -> int:
     requirements = sorted({"git", "make", *config["requirements"], *([] if config.get("dependency_free") else ["osv-scanner"])})
-    missing = [command for command in requirements if shutil.which(command) is None]
+    node = node_runtime_status(config)
+    failed = False
     for command in requirements:
-        print(f"{'missing' if command in missing else 'ready'}: {command}")
-    return int(bool(missing))
+        if command == "node" and node is not None:
+            ready, label = node
+            state = "ready" if ready else "unavailable"
+        else:
+            ready, label = shutil.which(command) is not None, command
+            state = "ready" if ready else "missing"
+        print(f"{state}: {label}")
+        failed |= not ready
+    return int(failed)
 
 
 def install(root: Path, config: dict) -> int:

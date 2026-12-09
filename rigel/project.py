@@ -12,7 +12,7 @@ import tempfile
 
 from .artifacts import NAME, completed_text, copy_template, draft_path, template_text
 from .catalog import ROOT, profile_rule_paths
-from .project_runner import PACKAGE_LOCKS
+from .project_runner import PACKAGE_LOCKS, node_runtime_status
 
 LICENSES = ["Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "MIT"]
 BASE_TARGETS = ("doctor", "install", "run", "build", "lint", "test", "docs", "cve", "licenses")
@@ -162,6 +162,9 @@ def create(dest: Path, profile: dict, draft_id: str | None = None, *, display_na
         raise ValueError("The destination parent must exist.")
     if dest.exists() or dest.is_symlink():
         raise ValueError(f"Destination already exists: {dest}")
+    node = node_runtime_status(profile)
+    if node is not None and not node[0]:
+        raise ValueError(node[1])
     if shutil.which(profile["generator"][0]) is None:
         raise ValueError(f"Generator prerequisite is missing: {profile['generator'][0]}")
     inputs = {}
@@ -192,6 +195,7 @@ def create(dest: Path, profile: dict, draft_id: str | None = None, *, display_na
             "requirements": profile["requirements"],
             "lockfiles": profile["lockfiles"],
             "commands": profile["commands"],
+            **({"node_runtime": profile["node_runtime"]} if "node_runtime" in profile else {}),
             "allowed_licenses": LICENSES,
             **({"dependency_free": profile["dependency_free"]} if profile.get("dependency_free") else {}),
             **({"test_patterns": ["src-tauri/tests/*.rs"]} if profile["id"] == "desktop/tauri" else {}),

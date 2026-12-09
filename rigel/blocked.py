@@ -10,6 +10,22 @@ class PhaseBlocked(ValueError):
         self.code = code
 
 
+class ArchivedEvidenceError(ValueError):
+    code = "archive_evidence"
+    descriptions = {
+        "missing": ("is missing", "Archivní důkaz chybí"),
+        "changed": ("changed", "Archivní důkaz se změnil"),
+        "invalid": ("is invalid", "Archivní důkaz je neplatný"),
+    }
+
+    def __init__(self, iteration: str, artifact: str, problem: str):
+        english, czech_title = self.descriptions[problem]
+        super().__init__(f"Archived evidence {english} for {iteration}: {artifact}. Recover the original evidence.")
+        self.iteration = iteration
+        self.artifact = artifact
+        self.localized = f"{czech_title} pro iteraci {iteration}. Obnovte původní soubor {artifact} a příkaz zopakujte."
+
+
 CZECH = {
     "initialize": "Nejprve připravte složku pro Rigel.",
     "onboard": "Nejprve schvalte výchozí popis převzatého projektu.",
@@ -49,5 +65,10 @@ def czech(root: Path) -> bool:
 def blocked_result(root: Path, error: Exception, fallback: str) -> dict:
     code = getattr(error, "code", "prerequisite")
     command = getattr(error, "command", fallback)
-    return {"status": "blocked", "code": code, "reason": str(error), "next": command,
-            "message": CZECH.get(code, CZECH["prerequisite"]) if czech(root) else str(error)}
+    result = {"status": "blocked", "code": code, "reason": str(error), "next": command}
+    if isinstance(error, ArchivedEvidenceError):
+        result.update(iteration=error.iteration, artifact=error.artifact,
+                      message=error.localized if czech(root) else str(error))
+    else:
+        result["message"] = CZECH.get(code, CZECH["prerequisite"]) if czech(root) else str(error)
+    return result

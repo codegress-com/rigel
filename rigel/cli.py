@@ -24,6 +24,7 @@ from . import product
 from .readiness import readiness, readiness_status
 from .visual import visual, visual_impact
 from .project import adopt, create
+from .project_runner import doctor as project_doctor, read_config
 from .context import draft_action, print_context, source_recovery
 from .skills_install import install_skills
 from .storage import run_storage
@@ -172,7 +173,8 @@ def parser() -> argparse.ArgumentParser:
     guide = commands.add_parser("guide", help="Read the guide for one catalog profile")
     guide.add_argument("profile")
     commands.add_parser("validate-catalog", help="Validate stack manifests")
-    commands.add_parser("doctor", help="Check shared tooling")
+    tools = commands.add_parser("doctor", help="Check tooling and configured project runtime")
+    tools.add_argument("--root", type=Path, default=Path.cwd())
     self_scan = commands.add_parser("self-check", help="Check the dependency scope of the Rigel runner")
     self_scan.add_argument("mode", choices=("cve", "licenses"))
     init = commands.add_parser("init", help="Prepare a workspace or scaffold an earlier draft")
@@ -426,6 +428,8 @@ def run(args: argparse.Namespace) -> int:
                 print(f"{name}: {profile['description']}")
             return 0
         case "doctor":
+            if state_path(args.root, "project.json").is_file():
+                return project_doctor(read_config(args.root))
             return doctor()
         case "guide":
             if args.profile not in catalog():

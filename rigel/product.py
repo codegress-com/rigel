@@ -9,7 +9,7 @@ import tempfile
 
 from .archive import retained_evidence
 from .artifacts import DIRECTION_ID, NAME, completed_text, copy_template, product_workspace as managed, state_path
-from .blocked import PhaseBlocked
+from .blocked import ArchivedEvidenceError, PhaseBlocked
 from .catalog import catalog
 from .preflight import checked_preflight, copy_approved_inventory, preflight_dir, scaffold_name
 from .change import add_change, fingerprint, one_change
@@ -55,7 +55,7 @@ def prepare_product(root: Path, phase: str, *, details: dict | None = None) -> i
         try:
             report, receipt = checked_regression(root)
         except (OSError, ValueError, KeyError) as error:
-            if isinstance(error, PhaseBlocked):
+            if isinstance(error, (PhaseBlocked, ArchivedEvidenceError)):
                 raise
             raise PhaseBlocked("/rgx-regression", str(error), "regression") from error
         print(f"Current product regression: {report['commit']}\nRegression receipt: {receipt}")
@@ -239,13 +239,25 @@ def archive_receipt(root: Path, identifier: str) -> dict | None:
     marker = state_path(root, "archive", identifier + ".json")
     if not marker.is_file():
         return None
-    archived = json.loads(marker.read_text(encoding="utf-8"))
-    baseline = state_path(root, "specs", "changes", identifier + ".md")
-    acceptance = state_path(root, "changes", identifier, "accept.json")
-    if (archived.get("id") != identifier or archived.get("schema") not in {1, 2}
-            or archived.get("baseline") != digest_file(baseline)
-            or archived.get("acceptance") != digest_file(acceptance)):
-        raise ValueError(f"The archived acceptance or specification changed for {identifier}.")
+    marker_name = marker.relative_to(root.resolve()).as_posix()
+    try:
+        archived = json.loads(marker.read_text(encoding="utf-8"))
+        if not isinstance(archived, dict) or archived.get("id") != identifier or archived.get("schema") not in {1, 2}:
+            raise ValueError("Invalid archive receipt.")
+    except (OSError, ValueError, TypeError) as error:
+        raise ArchivedEvidenceError(identifier, marker_name, "invalid") from error
+    files = {"baseline": ("specs", "changes", identifier + ".md"),
+             "acceptance": ("changes", identifier, "accept.json")}
+    for key, parts in files.items():
+        name = "/".join((".rigel", *parts))
+        try:
+            actual = digest_file(state_path(root, *parts))
+        except FileNotFoundError as error:
+            raise ArchivedEvidenceError(identifier, name, "missing") from error
+        except (OSError, ValueError) as error:
+            raise ArchivedEvidenceError(identifier, name, "invalid") from error
+        if archived.get(key) != actual:
+            raise ArchivedEvidenceError(identifier, name, "changed")
     return archived
 
 
@@ -354,7 +366,11 @@ def regression_inputs(root: Path) -> str:
             raise PhaseBlocked(command, f"Archive {identifier} before final regression.", "archive")
         evidence = retained_evidence(root, identifier, archive["revision"])
         if archive["schema"] == 2 and archive.get("evidence") != evidence:
-            raise ValueError(f"The evidence manifest changed for archived iteration {identifier}.")
+            saved = archive.get("evidence")
+            if not isinstance(saved, dict):
+                raise ArchivedEvidenceError(identifier, f".rigel/archive/{identifier}.json", "invalid")
+            path = next(name for name in sorted(saved.keys() | evidence.keys()) if saved.get(name) != evidence.get(name))
+            raise ArchivedEvidenceError(identifier, path, "changed")
         digests.append(digest_file(state_path(root, "archive", identifier + ".json")))
     journeys = product_journeys(root)
     detail = completed_text(receipt_path(root, "detail.md"))
