@@ -10,6 +10,8 @@ Build an app with your coding assistant. Describe what you need, try each piece 
 
 Follow a real session building a repair desk in one round. The tutorial shows the conversation, browser checks, and what Rigel records through review, acceptance, and handoff.
 
+For a larger example, follow the two-iteration rehearsal room pilot. [English](docs/tutorial/rehearsal/en.md) · [Česky](docs/tutorial/rehearsal/README.md)
+
 ## Find a specific step
 
 - [Install or update Rigel](docs/install.md), including installation without npm
