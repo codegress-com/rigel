@@ -1,6 +1,6 @@
 # Install Rigel
 
-[Home](../README.md) · [First app](user-guide.md#build-your-first-app) · [Troubleshooting](troubleshooting.md)
+[Home](../README.md) · [First app](tutorial/README.md) · [Troubleshooting](troubleshooting.md)
 
 Rigel has two parts. The `rigel` command runs in a terminal. The `rgx-*` skills run in the chat of your local AI coding assistant. A skill guides the assistant through one step, such as gathering requirements or testing the app.
 
@@ -106,4 +106,4 @@ For other stack-specific tools, see [Pick a starting stack](../README.md#pick-a-
 
 Repeat the npm setup command and reopen your terminal and assistant. For a Python-only installation, update your local source folder or extract a new ZIP, update your **Path** if the folder moved, and rerun `install-skills`. The installer backs up skills it replaces and preserves locally edited skills.
 
-[Build your first app](user-guide.md#build-your-first-app) · [Adopt an existing app](user-guide.md#adopt-an-existing-app)
+[Build your first app](tutorial/README.md) · [Adopt an existing app](user-guide.md#adopt-an-existing-app)

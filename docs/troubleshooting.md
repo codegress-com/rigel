@@ -1,6 +1,6 @@
 # Troubleshooting
 
-[Home](../README.md) · [Install](install.md) · [First app](user-guide.md#build-your-first-app) · [Workflow reference](workflow.md)
+[Home](../README.md) · [Install](install.md) · [First app](tutorial/README.md) · [Workflow reference](workflow.md)
 
 ## Installation
 
