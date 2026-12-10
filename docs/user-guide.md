@@ -42,11 +42,11 @@ flowchart LR
 | `rgx-spec` | The first ready roadmap item supplies the starting scope. Agree on specific examples, such as saving a title and valid link, rejecting an invalid link, and seeing saved links after reopening the page. Rigel writes the specification. |
 | `rgx-ui`, then `rgx-spec` | For a visible change, try or inspect its concrete design. Request adjustments if needed. Return to `rgx-spec` to approve the exact behavior and chosen visual evidence. If there is no visual change, approve the scope in `rgx-spec`. |
 | `rgx-plan` | Review the build steps and how the agreed examples will be tested. The assistant writes the plan and tasks. |
-| `rgx-implement` | Let the assistant build the approved piece. On the first iteration, it creates the app files. It records the version you will test. |
+| `rgx-implement` | Let the assistant build the approved piece. On the first iteration, it creates the app files. The assistant updates the app documentation and records the version you will test. |
 | `rgx-verify` | Ask the assistant to show the results. Rigel runs the project's tests and configured dependency vulnerability and license checks. Resolve blocking findings before moving on. |
 | `rgx-review` | Read the findings from an independent review of the code, requirements, project rules and evidence. After a fix, rerun verification and review. |
 | `rgx-accept` | Open the running app with the assistant's help. Save a link, try an invalid link and reopen the page. Accept it when the agreed behavior works for you. |
-| `rgx-archive` | Close the accepted piece. Rigel retains its decisions and evidence and updates the project's documentation. |
+| `rgx-archive` | Close the accepted piece. Rigel retains the decisions, evidence, and links to the updated app documentation. |
 
 To open the reading list yourself, run `make run` in its folder after the assistant completes the first implementation. Open the local URL printed in your terminal. Keep the terminal open while you try the app. Press **Control+C** there to stop it.
 
