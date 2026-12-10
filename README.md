@@ -1,23 +1,31 @@
-<img src="assets/rigel-symbol.png" alt="" width="56" height="56" align="right">
+![Rigel wordmark beside a blue-white star](docs/images/rigel-hero.webp)
 
 # Rigel
 
-Rigel guides your coding agent from an app idea to reviewed source. You approve the scope before implementation and accept the result after verification and independent review.
+Build an app with your AI coding assistant. Describe what you need in your own words, choose how it should look, and try each piece before moving on. Rigel guides your assistant through planning, building, testing, and independent review. You decide what to build and when the result is ready.
 
 ## Get started
 
-Paste this into your local AI coding assistant:
+1. [Install Rigel and connect your assistant](docs/install.md). Follow the steps from opening a terminal to finding your first Rigel skill.
+2. [Build your first app](docs/user-guide.md#build-your-first-app). Follow a two-part reading list example from idea to handoff.
+3. [Adopt an existing app](docs/user-guide.md#adopt-an-existing-app) if you already have source files you want to keep building on.
 
-> Help me install Rigel and use it to create an app. Check that I have Node.js 22 or newer and Python 3.11 or newer. Run `npx --yes @codegress/rigel@latest setup` once they are ready. If anything needs my attention, tell me the next step in plain language. After setup, help me open my app folder and start with rgx-init. Then ask what I want my app to do.
-
-You can also run the setup command directly once the package is published. If you have access to the GitHub repository, the [installation guide](docs/install.md) also covers [installing without npm](docs/install.md#install-without-npm).
-
-- **New app.** Open an empty folder and start with `rgx-init`. [Build your first app](docs/user-guide.md#build-your-first-app)
-- **Existing app.** Start with `rgx-onboard`. [Adopt a repository](docs/user-guide.md#adopt-an-existing-app)
-- **Work in progress.** Check `rgx-status`. [Resume a change](docs/user-guide.md#resume-work-and-find-outputs)
+Already started? Open your app folder and run the `rgx-status` skill to [find your next step](docs/user-guide.md#resume-work-and-find-outputs).
 
 ## Pick a starting stack
 
-[Web standards](stacks/web/vanilla/guide.md) · [Next.js (web)](stacks/web/nextjs/guide.md) · [Expo (mobile)](stacks/mobile/expo/guide.md) · [Tauri (desktop)](stacks/desktop/tauri/guide.md)
+A stack is the set of tools your app uses. Tell Rigel where the app should run and what it should do. Your assistant can help you choose.
 
-[Workflow](docs/workflow.md) · [Troubleshooting](docs/troubleshooting.md) · [Development](docs/development.md) · [Feedback](CONTRIBUTING.md) · [MIT License](LICENSE)
+| App | Starting point |
+| --- | --- |
+| Simple app in a browser | [Web standards](stacks/web/vanilla/guide.md) |
+| Web app that needs a framework | [Next.js](stacks/web/nextjs/guide.md) |
+| Phone or tablet app | [Expo](stacks/mobile/expo/guide.md) |
+| Desktop app | [Tauri](stacks/desktop/tauri/guide.md) |
+
+## Find help
+
+- [Troubleshoot setup or a step that stopped](docs/troubleshooting.md)
+- [Look up a workflow phase or an output file](docs/workflow.md)
+- [Report a problem or suggest an improvement](CONTRIBUTING.md)
+- [Developer documentation](docs/development.md) · [MIT license](LICENSE)

@@ -4,6 +4,7 @@
 
 ## Installation
 
+- **`rigel contract 2` fails.** Rerun setup and open a fresh terminal. If you have more than one Rigel installation, run `command -v rigel` on macOS, Linux, or WSL, or `Get-Command rigel` in PowerShell, to see which command the terminal used.
 - **The terminal cannot find `rigel`.** Open a new terminal and check that your package manager’s global bin directory is on PATH. With npm, run `npm prefix -g`. On macOS and Linux the executable lives in the `bin` subdirectory of that prefix. On Windows the command shim lives in the prefix itself. For a direct source checkout, use `bin/rigel` on macOS or Linux, or `bin/rigel.cmd` on Windows. [Set the launcher path](install.md#install-without-npm).
 - **The runner requires a newer Python.** Install Python 3.11 or newer. Point `RIGEL_PYTHON` to an absolute path when the interpreter is outside PATH. For an app's Makefile, use `make PYTHON=/absolute/path/to/python doctor`.
 - **The clone reports access denied.** Check the clone URL and the GitHub account used by Git.
@@ -32,7 +33,7 @@ Start with `rgx-status` at the app root, or at the parent of an uninitialized dr
 
 | Status or error | What to do |
 | --- | --- |
-| **No Rigel state** | Open the right app root or draft parent. For a new workspace, start `rgx-new` or `rgx-onboard`. |
+| **No Rigel state** | Open the right app root or draft parent. For a new app, open an empty folder and start `rgx-init`. For an existing codebase, open its root folder and start `rgx-onboard`. |
 | **The next iteration cannot start** | Run `rgx-status`. Approve the current roadmap, resume the active iteration, or archive a required predecessor. Older drafts continue through the legacy import documented in the development guide. |
 | **Approval or plan is stale** | Review what changed. Rerun `rgx-spec <id>` or `rgx-plan <id>` as indicated. |
 | **Verification needs a clean source revision** | Inspect the working tree. Commit the intended application changes, then retry `rgx-verify <id>` from the top of the app's Git repository. |
