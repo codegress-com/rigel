@@ -1,3 +1,5 @@
+![Rigel wordmark beside a blue-white star](docs/images/rigel-hero.webp)
+
 # Rigel
 
 Build an app with your coding assistant. Describe what you need, try each piece in the app, and accept the result after tests and review. Rigel keeps the requirements, work in progress, and evidence together.
