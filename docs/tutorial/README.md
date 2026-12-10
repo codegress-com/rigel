@@ -2,6 +2,8 @@
 
 # From paper slips to a repair desk
 
+[Read the detailed walkthrough with the actual decisions, failures, and output for every phase](workbook.md)
+
 Follow a live Rigel session in a new project folder. I played the person who runs the repair desk. I started with one sentence and answered the assistant's questions as they came up. The dialogue below translates the Czech session. You can compare it with the original transcript and use either language for your own project.
 
 **In this tutorial**
