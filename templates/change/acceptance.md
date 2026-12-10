@@ -8,4 +8,4 @@ Decision: pending
 
 ## User decision
 
-<!-- rigel:required Record who accepted, when, and the decision as expressed by the user. Set Decision to accepted only after explicit acceptance. -->
+<!-- rigel:required Record who accepted, when, and the decision as expressed by the user. When prompted by the runner, add the explicit Visual decision and the Visual evidence reviewed as separate fields. Set Decision to accepted only after explicit acceptance. -->

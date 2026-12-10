@@ -7,7 +7,7 @@ from pathlib import Path
 from .artifacts import completed_text, product_workspace, state_path
 from .change import approved_fingerprint, one_change
 from .design_quality import BRIEF, MARKER as DESIGN_MARKER, PREVIEW_REVIEW, enabled as design_quality_enabled
-from .coverage import plan_coverage, requires_coverage, review_coverage, scenario_results, scenarios
+from .coverage import named_coverage, plan_coverage, requires_coverage, review_coverage, scenario_results, scenarios
 from .verification import digest_file, revision, verification_snapshot, write_report
 from .visual import require_implemented_ui, require_visual_decision, visual_impact, visual_state
 from .storage import STORAGE_CASES
@@ -101,6 +101,10 @@ def review_context(root: Path, identifier: str) -> dict:
     }
 
 
+def needs_visual_acceptance(change: Path) -> bool:
+    return design_quality_enabled(change) and visual_impact(completed_text(change / "spec.md")) == "required"
+
+
 def present_acceptance(root: Path, identifier: str) -> int:
     reviewed = check_record(root, identifier, "review", phase_inputs(root, identifier, "review"))
     context = review_context(root, identifier)
@@ -111,6 +115,19 @@ def present_acceptance(root: Path, identifier: str) -> int:
         print(f"{key}: {value}")
     print(f"Presentation: {digest}")
     print(state_path(root, "changes", identifier, "verification.md"))
+    change = one_change(root, identifier)
+    if needs_visual_acceptance(change):
+        print("Visual decision: explicit user approval required")
+        visuals = change / "implemented-ui"
+        if named_coverage(change):
+            report = json.loads((change / "review-result.json").read_text(encoding="utf-8"))
+            for target, states in sorted(report["visual"].items()):
+                for state, entry in sorted(states.items()):
+                    print(f"Implemented UI ({target}/{state}): {visuals / entry['implemented']}")
+        else:
+            captures = json.loads((visuals / "coverage.json").read_text(encoding="utf-8"))
+            for target, name in sorted(captures.items()):
+                print(f"Implemented UI ({target}): {visuals / name}")
     return 0
 
 
@@ -225,6 +242,12 @@ def checkpoint(root: Path, identifier: str, stage: str, record: bool) -> int:
     if record:
         if stage == "accept":
             source = state_path(root, "changes", identifier, "baseline.md")
+            if needs_visual_acceptance(source.parent):
+                acceptance = completed_text(source.parent / "acceptance.md")
+                field(acceptance, "Visual decision", "accepted")
+                field(acceptance, "Visual evidence reviewed")
+                if text_hash(acceptance) != expected["documents"]["acceptance.md"]:
+                    raise ValueError("The user acceptance changed while recording it.")
             content = completed_text(source)
             if text_hash(content) != expected["documents"]["baseline.md"]:
                 raise ValueError("The baseline changed while recording acceptance.")

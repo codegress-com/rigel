@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from contextlib import redirect_stdout
+from io import StringIO
 import json
 import os
 from pathlib import Path
@@ -11,6 +13,7 @@ import zlib
 from unittest.mock import patch
 
 from rigel.change import add_change, approval, fingerprint, one_change
+from rigel.design_quality import MARKER as DESIGN_MARKER
 from rigel.visual import visual
 from rigel.workflow import checkpoint, next_action, present_acceptance, review_context
 from rigel.storage import STORAGE_CASES
@@ -104,7 +107,8 @@ class VerificationTests(unittest.TestCase):
         self.assertFalse(evidence["passed"])
         self.assertFalse(evidence["source_unchanged"])
 
-    def test_visual_review_requires_evidence_on_agreed_targets(self):
+    def test_visual_review_requires_evidence_and_explicit_ui_acceptance(self):
+        (self.change / DESIGN_MARKER).touch()
         (self.change / "spec.md").write_text("# Visual change\nVisual impact: required\nUI targets: desktop, narrow\n")
         visual(self.root, self.identifier, "deferred", "Fixture approval to test implemented UI directly.", None, None)
         self.approve()
@@ -137,6 +141,34 @@ class VerificationTests(unittest.TestCase):
             (visuals / name).write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header)
                                         + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b""))
         self.assertEqual(checkpoint(self.root, self.identifier, "review", True), 0)
+
+        output = StringIO()
+        with redirect_stdout(output):
+            present_acceptance(self.root, self.identifier)
+        self.assertIn("Visual decision: explicit user approval required", output.getvalue())
+        self.assertIn(f"Implemented UI (desktop): {visuals / 'desktop.png'}", output.getvalue())
+        self.assertIn(f"Implemented UI (narrow): {visuals / 'narrow.png'}", output.getvalue())
+
+        presentation = json.loads((self.change / "accept-presented.json").read_text())
+        notes = (f"Presentation: {presentation['Presentation']}\nRevision: {presentation['Revision']}\n"
+                 "Accepted by: Pilot user\nTarget coverage: Chromium\nDecision: accepted\n")
+        acceptance = self.change / "acceptance.md"
+        acceptance.write_text(notes)
+        (self.change / "baseline.md").write_text("Accepted baseline")
+        baseline = self.root / ".rigel/specs/changes" / (self.identifier + ".md")
+        with self.assertRaisesRegex(ValueError, "Visual decision"):
+            checkpoint(self.root, self.identifier, "accept", True)
+        acceptance.write_text(notes + "Visual decision: changes-requested\nVisual evidence reviewed: desktop.png\n")
+        with self.assertRaisesRegex(ValueError, "Visual decision"):
+            checkpoint(self.root, self.identifier, "accept", True)
+        self.assertFalse(baseline.exists())
+        acceptance.write_text(notes + "Visual decision: accepted\n")
+        with self.assertRaisesRegex(ValueError, "Visual evidence reviewed"):
+            checkpoint(self.root, self.identifier, "accept", True)
+        acceptance.write_text(notes + "Visual decision: accepted\nVisual evidence reviewed: desktop.png and narrow.png\n")
+        self.assertEqual(checkpoint(self.root, self.identifier, "accept", True), 0)
+        self.assertEqual(checkpoint(self.root, self.identifier, "accept", False), 0)
+        self.assertTrue(baseline.is_file())
 
     def test_storage_review_needs_all_evidence_and_routes_current_findings(self):
         (self.change / "spec.md").write_text("# Browser storage\n\nPersistence: browser-local\n")
