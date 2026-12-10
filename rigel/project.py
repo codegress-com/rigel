@@ -60,6 +60,8 @@ def configure(root: Path, config: dict, guidance: str, adopted: bool, display_na
     if (root / "docs").is_symlink():
         raise ValueError("The project documentation directory must be local.")
     state.mkdir()
+    if not (root / "Makefile").exists():
+        config = {**config, "target_evidence": True}
     write_new(state / "project.json", json.dumps(config, indent=2) + "\n")
     write_new(state / "tools" / "project.py", (ROOT / "rigel" / "project_runner.py").read_text(encoding="utf-8"))
     write_new(state / "tools" / "test-reporter.mjs", (ROOT / "scripts" / "test-reporter.mjs").read_text(encoding="utf-8"))

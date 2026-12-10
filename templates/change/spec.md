@@ -23,3 +23,5 @@
 <!-- For browser-local user data record Persistence: browser-local and define reopening, malformed values, overlapping writes and write failures. -->
 
 <!-- Record dependencies, existing behavior to preserve, and unresolved decisions. Resolve decisions that affect acceptance before approval. -->
+
+<!-- For data writes, record Data impact: none, write or update and map invalid-input, failed-write and (for updates) stale-update to distinct scenario IDs. -->

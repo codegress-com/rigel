@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from .artifacts import state_path
-from .coverage import coverage_marker
+from .coverage import TRACE_MARKER, coverage_marker, requires_trace
 from .verification import digest_file
 from .workflow import text_hash
 
@@ -42,6 +42,8 @@ def retained_evidence(root: Path, identifier: str, commit: str) -> dict:
     verify((*reports, "verify.log"), verification["log_sha256"])
     for name, digest in verification["scan_sha256"].items():
         verify((*reports, name), digest)
+    for name, digest in verification.get("target_sha256", {}).items():
+        verify((*reports, name), digest)
     if verification.get("test_sha256"):
         verify((*reports, "tests.json"), verification["test_sha256"])
     plan = receipt((*change, "plan.json"), review["inputs"]["plan_sha256"])
@@ -60,6 +62,8 @@ def retained_evidence(root: Path, identifier: str, commit: str) -> dict:
         if marker is None:
             raise ValueError(f"Archived coverage marker is missing for {identifier}.")
         verify((*change, marker))
+        if requires_trace(state_path(root, *change)):
+            verify((*change, TRACE_MARKER))
         verify((*change, "review-result.json"), review["inputs"]["review_result_sha256"])
         for case, digests in review["inputs"]["scenario_results"].items():
             verify((*change, "scenario-results", case + ".json"), digests["result"])

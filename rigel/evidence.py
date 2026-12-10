@@ -4,7 +4,7 @@ import json
 import os
 from pathlib import Path
 
-from .project_runner import report_sources
+from .project_runner import TARGET_REPORTS, report_sources
 
 SCAN_NAMES = ("cve.json", "licenses.json")
 TEST_NAME = "tests.json"
@@ -72,6 +72,25 @@ def scan_evidence(root: Path, config: dict, directory: Path, name: str) -> str:
     if findings:
         raise ValueError(f"{name}: {len(findings)} package finding(s)\n" + "\n".join(findings))
     return f"{name}: {sum(map(len, inventories.values()))} package records across {len(inventories)} inventories"
+
+
+def target_evidence(config: dict, directory: Path) -> dict:
+    result = {}
+    kinds = {"docs": {"entry-points-only"}, "build": {"syntax-only", "command"}, "lint": {"syntax-only", "command"}}
+    for target, name in TARGET_REPORTS.items():
+        path = directory / name
+        if not path.exists() and not path.is_symlink() and config.get("target_evidence") is not True:
+            result[target] = {"kind": "unreported"}
+            continue
+        data = read_evidence(path)
+        command = [] if target == "docs" else config.get("commands", {}).get(target)
+        if (data.get("target") != target or data.get("kind") not in kinds[target]
+                or type(data.get("exit_code")) is not int or data["exit_code"] != 0
+                or data.get("command") != command or not isinstance(data.get("paths"), list)
+                or any(not isinstance(value, str) or not value.strip() for value in data["paths"])):
+            raise ValueError(f"{name} must describe the successful configured {target} target.")
+        result[target] = data
+    return result
 
 
 def checked_artifacts(root: Path, config: dict, directory: Path, quiet: bool = False) -> list[str]:

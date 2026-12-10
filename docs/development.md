@@ -168,3 +168,7 @@ In `preview-design-review.json`, record `receipt` (current rendered preview dige
 Each scorecard contains `scores` and `findings`. The score keys are `hierarchy`, `layout`, `typography`, `components`, `interaction`, and `responsive`. Each score has a 1–5 `score`, an `observation`, and an `evidence` array of rendered file paths relative to `ui/` for the preview. Include the desktop and narrow evidence across the scorecard. Findings contain `id` (for example `DQ-1`), `priority` (`P0`–`P3`), `evidence`, `summary`, `status` (`open` or `resolved`), and `resolution`. Explain why any remaining P3 is immaterial.
 
 For implementation, put the scorecard in `review-result.json` as `visual_quality` using the captured implementation files from the `visual` comparison, relative to `implemented-ui/`. The runner requires every rating to reach 4.5/5, a mean of at least 4.7/5, and resolution of every P0–P2 finding. Numeric ratings support independent judgment. They do not measure aesthetics or make a failed layout acceptable.
+
+## Verification coverage
+
+See [What Rigel verifies](verification-coverage.md) for target coverage, evidence for data changes, and executable journeys that span iterations.

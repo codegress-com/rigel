@@ -12,3 +12,5 @@ Reuse the brief and ledger in `discovery`; read the brief file only when the run
 Finish the returned detail and brand documents. Record exactly one `Product UI: required` or `Product UI: none` line. Recap the confirmed outcome briefly. Give `/rgx-ui` for a visible interface, or `/rgx-roadmap` for a nonvisual product.
 
 Keep routine tool progress out of the conversation. Show one question or a short recap and the next manual action.
+
+When the core user journey joins several roadmap iterations, identify it in the detailed brief and enter `Cross-iteration regression: required`. Explain the expected outcome in the user's language.

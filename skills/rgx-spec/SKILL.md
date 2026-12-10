@@ -17,3 +17,5 @@ Use only when invoked. Run `rigel context spec --json` with an ID only if the us
 End at the current manual step. A material scope or visual change returns here.
 
 Use the ID and artifact paths returned by the runner. If context is blocked, stop and show its short message and next manual command in the user's language. Resolve the prerequisite before preparing or editing phase artifacts.
+
+For new named-test specifications record one `Data impact: none`, `Data impact: write` or `Data impact: update` line. Use update when an action changes an existing record. For writes add distinct `- Risk invalid-input S2` and `- Risk failed-write S3` lines referencing approved scenarios. For updates also map `- Risk stale-update S4`. Describe the observed record state after failure and whether an existing edit survives.

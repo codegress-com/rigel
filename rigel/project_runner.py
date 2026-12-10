@@ -175,6 +175,34 @@ def scan(root: Path, config: dict, mode: str) -> int:
     return 0
 
 
+TARGET_REPORTS = {target: f"target-{target}.json" for target in ("build", "lint", "docs")}
+DOC_ENTRY_POINTS = ("README.md", "docs/development.md", "docs/operations.md")
+
+
+def report_target(task: str, kind: str, status: int, command: list[str], paths: list[str]) -> None:
+    directory = os.environ.get("RIGEL_SCAN_REPORT_DIR")
+    if directory:
+        path = Path(directory) / TARGET_REPORTS[task]
+        path.write_text(json.dumps({
+            "target": task, "kind": kind, "exit_code": status, "command": command, "paths": paths,
+        }) + "\n", encoding="utf-8")
+
+
+def command_scope(root: Path, command: list[str]) -> tuple[str, list[str]]:
+    args = command
+    if len(command) == 3 and command[0] in {"npm", "pnpm", "bun", "yarn"} and command[1] == "run":
+        package = root / "package.json"
+        if package.is_file():
+            script = json.loads(package.read_text(encoding="utf-8")).get("scripts", {}).get(command[2], "")
+            try:
+                args = shlex.split(script)
+            except ValueError:
+                return "command", []
+    if len(args) == 3 and args[:2] == ["node", "--check"] and not args[2].startswith("-"):
+        return "syntax-only", [args[2]]
+    return "command", []
+
+
 def run_task(root: Path, task: str) -> int:
     config = read_config(root)
     if task == "doctor":
@@ -184,10 +212,13 @@ def run_task(root: Path, task: str) -> int:
     if task in {"cve", "licenses"}:
         return scan(root, config, task)
     if task == "docs":
-        missing = [path for path in ("README.md", "docs/development.md") if not (root / path).is_file()]
+        missing = [path for path in DOC_ENTRY_POINTS
+                   if (root / path).resolve() != root / path or not (root / path).is_file()
+                   or not (root / path).read_text(encoding="utf-8").strip()]
         if missing:
             raise ValueError(f"Missing documentation: {', '.join(missing)}")
-        print("Documentation entry points are present.")
+        print("Documentation entry points exist and contain text.")
+        report_target(task, "entry-points-only", 0, [], list(DOC_ENTRY_POINTS))
         return 0
     command = config["commands"].get(task)
     if not command:
@@ -206,7 +237,11 @@ def run_task(root: Path, task: str) -> int:
             and not any(token in part for token in ("*", "?", "[", "$")) for part in args[2:]
         ):
             return execute(root, ("node", "--test", f"--test-reporter={reporter.as_uri()}", *args[2:]))
-    return execute(root, command)
+    result = execute(root, command)
+    if task in TARGET_REPORTS:
+        kind, paths = command_scope(root, command)
+        report_target(task, kind, result, command, paths)
+    return result
 
 
 if __name__ == "__main__":

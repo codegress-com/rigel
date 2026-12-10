@@ -44,3 +44,50 @@ class NamedScenarioTests(unittest.TestCase):
                    'test("planned [case]", () => assert.strictEqual(2 + 2, 4));')
             self.assertEqual(run("missing"), 1)
             self.assertEqual(run("planned [case]"), 0)
+
+
+class DataRiskTests(unittest.TestCase):
+    specification = """Data impact: update
+- R1 Update the underlying record.
+- S1 [R1] Invalid input leaves data unchanged.
+- S2 [R1] A failed transaction preserves the previous record.
+- S3 [R1] A stale update reports a conflict.
+- Risk invalid-input S1
+- Risk failed-write S2
+- Risk stale-update S3
+"""
+
+    def test_updates_require_distinct_observable_failures(self):
+        from rigel.coverage import scenarios
+
+        self.assertEqual(set(scenarios(self.specification)), {"S1", "S2", "S3"})
+        for invalid in (
+            self.specification.replace("- Risk stale-update S3\n", ""),
+            self.specification.replace("stale-update S3", "stale-update S1"),
+            self.specification.replace("stale-update S3", "stale-update S4"),
+        ):
+            with self.assertRaisesRegex(ValueError, "risk|Risk"):
+                scenarios(invalid)
+
+    def test_review_trace_needs_committed_write_boundary_and_exact_cases(self):
+        from rigel.coverage import review_trace
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            change = root / ".rigel/changes/update"
+            change.mkdir(parents=True)
+            (change / NAMED_MARKER).touch()
+            cases = ["S1", "S2", "S3"]
+            mapping = {case: {"test": {"runner": "node", "file": "source.mjs", "name": case}} for case in cases}
+            (change / "plan-coverage.json").write_text(json.dumps(mapping), encoding="utf-8")
+            (root / "source.mjs").write_text("export {};\n", encoding="utf-8")
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            subprocess.run(["git", "add", "source.mjs"], cwd=root, check=True)
+            subprocess.run(["git", "-c", "user.name=Rigel Test", "-c", "user.email=fixture@example.invalid",
+                            "commit", "-qm", "Fixture"], cwd=root, check=True)
+            trace = {"R1": {"entry": "source.mjs", "rule": "source.mjs", "write": "source.mjs",
+                            "scenarios": cases, "observation": "The transaction rejects a stale write."}}
+            review_trace(root, "update", self.specification, trace)
+            for key, bad in (("write", None), ("entry", "../source.mjs"), ("scenarios", ["S1"])):
+                with self.assertRaises(ValueError):
+                    review_trace(root, "update", self.specification, {"R1": {**trace["R1"], key: bad}})

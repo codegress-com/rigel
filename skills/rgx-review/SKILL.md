@@ -35,3 +35,5 @@ For a coverage-enabled change, the structured review has this shape. Use real re
   "findings": [{"summary": "Finding, location and impact", "blocking": false}]
 }
 ```
+
+For named-test specs with a Data impact field add `requirement_trace` to `review-result.json`. Key it by every requirement ID and record `entry`, `rule` and `write` as committed project-relative source files, `scenarios` as the sorted IDs covering that requirement, and `observation` as the actual trace through the rule, write and named test assertions. Use null for `write` when the requirement has no write boundary. A requirement covered by a data-risk scenario needs a write file.

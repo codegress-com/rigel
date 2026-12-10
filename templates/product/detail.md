@@ -13,3 +13,5 @@ Product UI: <!-- rigel:required Enter required or none. -->
 ## Success and risks
 
 <!-- rigel:required Record observable success criteria, meaningful failures, and remaining decisions. -->
+
+<!-- When core outcomes cross iteration boundaries, record Cross-iteration regression: required and identify those journeys. -->
