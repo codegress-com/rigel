@@ -1,5 +1,7 @@
 # Outputs from the live session · Výstupy ze skutečného běhu
 
+[Detailed walkthrough](workbook.md)
+
 [English tutorial](README.md) · [Česká minikniha](cs.md) · [Czech transcript](chat-log.md)
 
 The excerpts below were produced in the new workspace.

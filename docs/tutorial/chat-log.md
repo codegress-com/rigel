@@ -1,5 +1,7 @@
 # Přehled opravárenské dílny · záznam konverzace
 
+[Podrobný průchod v češtině](workbook-cs.md)
+
 [Česká minikniha](cs.md) · [English tutorial](README.md)
 
 Záznam vstupů a odpovědí ze skutečné relace. Přechodná hlášení a surové výstupy nástrojů jsou vynechané. Absolutní lokální cesty jsou zkrácené.

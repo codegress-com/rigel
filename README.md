@@ -2,9 +2,9 @@
 
 Build an app with your coding assistant. Describe what you need, try each piece in the app, and accept the result after tests and review. Rigel keeps the requirements, work in progress, and evidence together.
 
-## Follow the tutorial
+## Follow the full walkthrough
 
-**[English](docs/tutorial/README.md) · [Česky](docs/tutorial/cs.md)**
+**[English](docs/tutorial/workbook.md) · [Česky](docs/tutorial/workbook-cs.md)**
 
 Follow a real session building a repair desk in one round. The tutorial shows the conversation, browser checks, and what Rigel records through review, acceptance, and handoff.
 

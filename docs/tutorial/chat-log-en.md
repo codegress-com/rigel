@@ -1,5 +1,7 @@
 # Repair desk · English translation of the conversation
 
+[Detailed English walkthrough](workbook.md)
+
 [English tutorial](README.md) · [Original Czech exchange](chat-log.md)
 
 This is an abridged English translation of the recorded exchange, in the order it happened. The full Czech transcript keeps the exact wording, including advice corrected later in the run. Local paths are shortened in both versions.

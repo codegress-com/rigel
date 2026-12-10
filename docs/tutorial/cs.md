@@ -2,6 +2,8 @@
 
 # Od papírových lístků k přehledu oprav
 
+[Přečtěte si podrobný průchod se skutečnými rozhodnutími, chybami a výstupy každé fáze](workbook-cs.md)
+
 Tento návod zachycuje běh Rigelu od prázdné složky. V chatu jsem vystupoval jako člověk z opravárenské dílny. Začal jsem jedinou větou a další informace jsem doplňoval podle otázek. Celý původní přepis je odkázaný nahoře.
 
 **V tomto návodu**
