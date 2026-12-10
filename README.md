@@ -6,7 +6,7 @@ Build an app with your coding assistant. Describe what you need, try each piece 
 
 **[English](docs/tutorial/README.md) · [Česky](docs/tutorial/cs.md)**
 
-Build an equipment lending desk in three rounds. You'll install Rigel, describe the work in chat, test reservations and returns, and hand off the finished source. The tutorial includes messages you can paste and real examples of what Rigel records.
+Follow a real session building a repair desk in one round. The tutorial shows the conversation, browser checks, and what Rigel records as the app moves through review.
 
 ## Find a specific step
 

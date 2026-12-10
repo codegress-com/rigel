@@ -1,97 +1,96 @@
-[Rigel](../../README.md) · [Česky](cs.md)
+[Rigel](../../README.md) · [Česky](cs.md) · [English conversation](chat-log-en.md) · [Original Czech exchange](chat-log.md)
 
-# Build an equipment lending desk
+# From paper slips to a repair desk
 
-Follow one app from the first conversation to handoff. In the example, volunteers request equipment, the coordinator corrects bookings, and the lending desk issues stock and records partial returns. You'll build it in three rounds. Each round gives you something you can try before the next one starts.
+Follow a live Rigel session in a new project folder. I played the person who runs the repair desk. I started with one sentence and answered the assistant's questions as they came up. The dialogue below translates the Czech session. You can compare it with the original transcript and use either language for your own project.
 
-**Where to start:** [Install and open the project](#1-install-and-open-the-project) · [Describe the work](#2-describe-the-work) · [Choose design and scope](#3-choose-design-and-scope) · [Build and accept](#4-build-and-accept) · [Test and hand off](#5-test-and-hand-off) · [Recover and improve](#6-recover-and-improve)
+**In this tutorial**
 
-The opening quote and results come from the Výdejna pilot. Later chat messages are prompts you can reuse. The pilot used synthetic data on one computer and simulated the approvals of the project owner. The screenshots show the running app with Czech labels.
+[1. Install and start the assistant](#1-install-and-start-the-assistant) · [2. Tell Rigel about the work](#2-tell-rigel-about-the-work) · [3. Test the design before approving it](#3-test-the-design-before-approving-it) · [4. Set one useful outcome and its exceptions](#4-set-one-useful-outcome-and-its-exceptions) · [5. Turn the approved specification into work](#5-turn-the-approved-specification-into-work) · [6. Open the running app and test the normal entry point](#6-open-the-running-app-and-test-the-normal-entry-point)
 
-## 1. Install and open the project
+## 1. Install and start the assistant
 
-Open Terminal on macOS or Linux. On Windows, use an Ubuntu terminal in [WSL](https://learn.microsoft.com/en-us/windows/wsl/install) for this walkthrough. Install [Node.js 22](https://nodejs.org/en/download), [Python 3.11 or newer](https://www.python.org/downloads/), Git and Make in that environment. If you already have Node.js 22, check that it is at least 22.13 for the pilot's built-in SQLite support. Start a local session in Codex or Claude Code.
+Use a local session in Codex or Claude Code. Open Terminal on macOS or Linux. On Windows, run the full workflow inside WSL. For the browser app, install Node.js 22, Python 3.11 or newer, Git, and Make in the same environment as the assistant. The [installation reference](../install.md) gives the steps for npm, installation without npm, and the browser preview toolkit.
 
-**In the terminal**, run the installer and check that it matches these instructions.
+In the terminal, the typical setup and check are:
 
 ```sh
 npx --yes @codegress/rigel@latest setup
 rigel contract 2
 ```
 
-Expect `Rigel workflow contract: 2`. If the installer works but the next line says the command is missing, open a fresh terminal. [Install without npm or set up the browser preview toolkit](../install.md#install-without-npm). Use the [preview toolkit steps](../install.md#set-up-the-preview-toolkit) before working on the browser interface.
+Expect `Rigel workflow contract: 2`. Open a new local session in an empty app folder. Invoke skills in the chat using the picker, `$rgx-init` in Codex, or `/rgx-init` in Claude Code.
 
-Create an empty folder called `equipment-desk` and open **that folder** in the assistant. Reopen the assistant after installing the skills. In this book, names such as `rgx-init` refer to skills you start in the chat. Pick `rgx-init` from the menu, type `$rgx-init` in Codex, or `/rgx-init` in Claude Code. Repeat that convention for the other skills.
+**What happened in the run:** I started with `$rgx-init`. The assistant reported that the installed command didn't know `contract` and stopped. The local shell was finding an older runner. Once I made the current runner available to the assistant and asked it to retry, it initialized the folder and suggested `$rgx-new`. Check the command in the assistant's own terminal if it succeeds in your terminal but fails in chat.
 
-Start `rgx-init`. The terminal command `rigel status` in the folder should now print `Next: /rgx-new`. The status skill is the chat equivalent.
+## 2. Tell Rigel about the work
 
-## 2. Describe the work
+> **Me:** We record incoming items on paper at our repair workshop. I need to see what people brought in and whether it is ready for collection.
+>
+> **Assistant:** What details do you want to record when you take in an item?
+>
+> **Me:** A name or nickname, a description of the item, and its status are enough. Contact details are optional. I don't need a price or deadline yet.
 
-Start `rgx-new` and give the idea one sentence. In the pilot the opening request was, in translation:
+I started `$rgx-brief` when Rigel suggested it. The next question was who would be allowed to use the app and see customer details. I said it was for workshop staff on one computer, with no outside access and no accounts in the first version.
 
-> At our community lending desk I want to quickly see what's available for the next event, what's already promised and what hasn't been returned.
+![Screenshot reproduced from the original exchange about intake fields](images/live-chat.webp)
 
-Wait for the assistant to ask about the operator and the work. Then start `rgx-brief`. Use examples and decide the parts someone could otherwise interpret in two ways:
+Rigel saved the initial brief, wrote the detailed product brief and recorded the local-only access decision. Check that the summary reflects your answers, especially details you explicitly excluded. A real name or phone number can be sensitive. Use invented values while developing and testing.
 
-> On Monday I reserve two of our three folding tables. Another event overlaps and asks for two more. Show how the desk warns me and lets me reduce the quantity without losing the dates I already entered.
+[See the actual brief and decision excerpts](live-outputs.md)
 
-> The return day itself is outside the reservation window. But a unit already issued and overdue still takes up stock until it's returned. We need to record partial returns. Start with one local coordinator and fictional records.
+## 3. Test the design before approving it
 
-Check `.rigel/brief.md` for the problem and `.rigel/product/detail.md` for the concrete rules. If the assistant proposes accounts, emails or a public service, ask which agreed journey needs them. Keep decisions about who can see data and where it lives explicit.
+I asked Rigel for a design without supplying a brand and said the workshop should see each item's status at a glance. The initial render stopped because it needed real screenshots of comparison interfaces. I supplied four genuine benchmarks and ran the command the assistant printed in my own terminal when its environment could not open a local port.
 
-## 3. Choose design and scope
+My first retry exposed a broken browser assertion. The second showed a selector that matched all three sample items. The third showed that selecting **Hotovo** (Done) did nothing. I sent the actual terminal output back and explained the action I wanted to test. After the fixes the renderer produced `Verified captures` and a visual receipt.
 
-Start `rgx-ui` for the overall direction. Show the assistant what the coordinator is trying to do, including on a phone.
+The independent reviewer found other gaps: the completion action was still visible after use, search and filtering were inactive, one option hid contact fields and a real mobile browser treated the layout as 980px wide. I asked for fixes and kept the proposed option open. A passing render shows that the renderer could execute its recorded checks. A person still needs to try the workflow and compare it with the agreed brief.
 
-> I want availability and dates next to the stock item. On a narrow screen, show the next action without making me scroll sideways. Show the same booking and the same shortage in any options you compare.
+The last attempt to render the revised concept still failed. I explicitly deferred selection and asked Rigel to evaluate the actual application independently before acceptance.
 
-Ask what each design makes easier. Choose based on whether you can find the shortage and recover from it. Start `rgx-roadmap` and confirm these outcomes, in order:
+![Working screenshot from an unapproved comparison draft for the repair desk](images/live-concept.webp)
 
-1. **Reserve.** Check stock and save a booking without overbooking.
-2. **Amend.** Change or cancel the booking and make its stock available again.
-3. **Dispatch.** Issue equipment, return it in parts and see what is still overdue.
 
-The pilot used the simple web profile `web/vanilla`. Review the assistant's proposed stack and prerequisites during the roadmap. Compare the three outcomes to `.rigel/product/roadmap.json`. Approve when the order and dependencies match how you want to test the app.
+## 4. Set one useful outcome and its exceptions
 
-## 4. Build and accept
+I used `$rgx-roadmap` to ask for a single complete task: take an item in, find it and mark it done. Rigel suggested the simple web profile (`web/vanilla`) and one round, **Přijetí a dokončení opravy**. It checked the starter before asking for approval. I accepted the roadmap and started `$rgx-spec`.
 
-### Reserve stock
+> **Assistant:** Should incoming items stay saved after you close and reopen the app?
+>
+> **Me:** Yes, the list has to stay. Keep it on this computer, without accounts or outside access. I want to try an empty form and find one item without affecting the others.
 
-1. **`rgx-spec`.** Start without an ID to pick the first ready item. Ask for examples of a valid request, an invalid date, and an overlapping request beyond stock. Agree on what an attempted save may change.
-2. **`rgx-ui`, then `rgx-spec`.** Review the actual form and shortage state for this iteration. Approve the specification again once the design and behavior agree.
-3. **`rgx-plan`, then `rgx-implement`.** Check that the plan links each agreed example to a test. Start implementation when the plan covers the scope. It creates the initial app.
-4. **`rgx-verify`, then `rgx-review`.** Ask which checks ran on which source revision. An independent reviewer should examine the requirements, tests, code, and visual evidence. Ask the assistant to name any skipped or missing check. After a fix, go back through verification and review.
-5. **`rgx-accept`, then `rgx-archive`.** Run `make run` in the project folder and open the address printed in the terminal. Try the steps below. Accept the result when they work and archive this round to keep the decisions and evidence together. Stop the app with **Ctrl+C** when you finish.
+The specification also included storage failure and stale edits. It turned the brief into testable cases, for example: submit an empty form and check that no repair record appears, or search for “kávovar” and check that exactly one matching item remains. For this iteration I explicitly confirmed that design review would use the running app.
 
-**Try it yourself.** Reserve two of three tables, ask for two more over the same dates, then lower the second request to one and save. Reload. The rejected attempt should leave no booking behind, and the corrected booking should persist.
+## 5. Turn the approved specification into work
 
-![The live reservation form explains that the request exceeds available stock](images/depot-capacity.webp)
+Rigel presented a new specification digest after the visual decision, so I explicitly approved the version that was on screen. **Specification approval** lets Rigel plan the work. **Acceptance** comes after trying the app and reviewing the evidence.
 
-The pilot's reservation spec recorded `S2` for invalid dates and excessive overlapping demand. `S3` covered a failed audit write: the failed operation must leave stock untouched. The first is a case you can try in the app; the second needs a test. Ask the assistant to show the passing test and explain its assertion.
+I started `$rgx-plan`. The plan separates the local web scaffold, persistence, intake and search, narrow layout, tests and documentation. Ask which task and test go with a requirement you care about. Here, empty-form validation, a failed write and a conflicting update each have their own planned case. That gives you a place to look if a generic “tests passed” summary leaves something unclear.
 
-### Amend, then issue and return
+The first `$rgx-implement` attempt was interrupted. The assistant's environment could not initialize Git, and it subsequently rejected several file edits. In the regular terminal I ran the same scaffold and preflight steps, then reopened the assistant at the project folder with the same approved specification and plan.
 
-Run `rgx-spec` after each archive. If more than one change is active, give the desired title or ID. Repeat the same cycle from specification to archive.
+~~~sh
+rigel scaffold core-repair-flow
+make doctor
+make install
+rigel readiness
+~~~
 
-- **Amend.** Open one booking in two tabs. Save a change in the first tab. In the second, try to save a different change. Expect to see that the older copy conflicts, with the text you typed still available. Cancel an open booking and check that its capacity returns.
-- **Dispatch.** Issue two reserved tables. Return one, reopen the booking, then return the other. Check the outstanding quantity at each step. Try returning more than was issued. The app should explain the problem and leave the count as it was.
+If you have to restart a session, reopen the same project folder and check `rgx-status`. Keep the approved specification and plan in place so the new session can continue from them.
 
-![The live mobile view shows the result after returning equipment](images/depot-return.webp)
+## 6. Open the running app and test the normal entry point
 
-## 5. Test and hand off
+The second `$rgx-implement` pass reported seven passing tests. I opened the app with `make run`, as a workshop operator would. The page looked unstyled and **Přidat věc** (Add item) did nothing. The browser could load the page and its main script, but two files returned HTTP 404.
 
-Run `rgx-regression` once the three rounds are archived. Ask it to follow one booking from reservation through amendment, issue, partial return and closure. Compare the final results with the earlier acceptance cases. The pilot reran 13 archived scenarios and exercised that full journey in desktop and narrow Chromium. This is the coverage of the example, so ask your assistant to show the actual record for your own app.
+![First live app with missing styles and a non-working Add item action](images/live-broken-start.webp)
 
-Run `rgx-handoff`, open the running app, and review the exact version, commands, test coverage and limits before confirming. Share the source revision, app `README.md` and operating instructions, plus the handoff recorded in `.rigel/product/handoff.md`. The example finished as a local, single-operator app with synthetic records. Someone taking it into real use still needs to address the environment, data, and access decisions.
+> The server is running in my normal terminal, but the page has no styles and Add item doesn't respond. The browser shows 404 for storage.js and styles.css even though the automated tests passed. Please fix startup through make run and add a test that would catch this.
 
-## 6. Recover and improve
+The assistant registered both files with the server and added an automated check of the registered assets. After restarting the server I could add a repair, filter to one result, complete only that repair and recover it after closing and reopening the browser. At 390 px the list fit without horizontal scrolling.
 
-- **Unsure where you left off?** Open the same project folder and run `rgx-status`. Ask for the next command and the file or decision blocking it.
-- **Changing an approved behavior?** Tell the assistant what changed and return to `rgx-spec`. For example, “Make the checkout day count against stock. Show which earlier dates, tests and screens change.”
-- **Want better interface feedback?** Explain the task and the obstacle. “When I correct the quantity, the old error remains and I cannot tell whether the new value is valid” gives the assistant a state to reproduce.
-- **The agent says everything passed?** Ask for the exact revision and coverage of tests, dependency vulnerabilities and licenses. Check whether a tool was unavailable or a check only validated syntax. Keep those gaps visible in acceptance and handoff.
-- **Need to find an output?** Open `.rigel/changes/<id>/` for the active specification, plan and review, `.rigel/reports/` for evidence, and `.rigel/specs/` for accepted behavior. Open the app's own `docs/` for instructions on using or operating it.
+I also tried the completion button with **Enter** and found that keyboard focus fell back to the page. A stored sample with an impossible 31 February date appeared without a warning. The page identified its language as English even though the interface is Czech. Those became three specific requests for the next implementation pass.
 
-[See excerpts from the actual pilot outputs](pilot-outputs.md)
+The live pilot is still in implementation and verification. The recorded exchange currently ends before acceptance or handoff.
 
-[Installation reference](../install.md) · [Troubleshooting](../troubleshooting.md) · [Workflow reference](../workflow.md)
+[Earlier worked example: the equipment lending desk](earlier-example.md)
