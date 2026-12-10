@@ -45,3 +45,21 @@ In the detailed brief, set `Cross-iteration regression: required` when a core us
 ```
 
 Run `rigel regression`, then run each printed scenario. For this journey, use `rigel scenario-run _product journey/create-and-find-task`. Record the result with `rigel regression --record` before handoff. A change to the plan or the revision requires fresh regression evidence.
+
+## Verify the runtime before setup
+
+A stack manifest can declare a Node.js requirement. Rigel checks it before running the generator, including in `rigel profile-preflight`, and copies it into the generated `.rigel/project.json`. An existing project can declare a stricter requirement when a feature introduces a new built-in dependency.
+
+For example, an application that uses SQLite through the Node.js standard library can use this configuration:
+
+```json
+{
+  "requirements": ["node"],
+  "node_runtime": {
+    "minimum_version": "22.13.0",
+    "builtins": ["node:sqlite"]
+  }
+}
+```
+
+Inside a configured project, `rigel doctor` verifies the version and attempts to load each declared built-in. Projects with the current generated task runner get the same check in `make doctor`. If it fails, activate a compatible Node.js on PATH and check again. Run `rigel doctor` from the project directory if its generated Make runner predates runtime probes.

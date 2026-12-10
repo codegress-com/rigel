@@ -272,10 +272,26 @@ class Slots(unittest.TestCase):
         self.run_cli("product-handoff", "--record", digest)
         self.assertIn("Product accepted and handed off", self.status())
         log = self.state / "reports/reserve/verify.log"
+        original_log = log.read_bytes()
+        try:
+            log.write_bytes(original_log + b"\n")
+            blocked = json.loads(self.run_cli("context", "regression", "--json", exit_code=2))
+            self.assertEqual(blocked["code"], "archive_evidence")
+            self.assertEqual(blocked["artifact"], ".rigel/reports/reserve/verify.log")
+            self.assertEqual(blocked["iteration"], "reserve")
+            self.assertEqual(blocked["next"], "/rgx-regression")
+            self.assertIn("Archivní důkaz se změnil", blocked["message"])
+            self.assertIn(blocked["artifact"], blocked["message"])
+        finally:
+            log.write_bytes(original_log)
         backup = log.with_name("verify-backup.log")
         log.rename(backup)
         try:
             self.assertIn("Archived evidence is missing for reserve", self.run_cli("product-handoff", "--check", exit_code=2))
+            blocked = json.loads(self.run_cli("context", "handoff", "--json", exit_code=2))
+            self.assertEqual(blocked["code"], "archive_evidence")
+            self.assertEqual(blocked["artifact"], ".rigel/reports/reserve/verify.log")
+            self.assertIn("Archivní důkaz chybí", blocked["message"])
         finally:
             backup.rename(log)
         self.run_cli("product-handoff", "--check")

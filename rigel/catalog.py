@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 import re
 
+from .project_runner import node_runtime_requirements
+
 ROOT = Path(__file__).resolve().parent.parent
 PROFILE_ID = re.compile(r"(web|mobile|desktop)/[a-z][a-z0-9-]*")
 TASK_ID = re.compile(r"[a-z][a-z0-9-]*")
@@ -49,6 +51,10 @@ def catalog(root: Path = ROOT) -> dict[str, dict]:
         ):
             raise ValueError(f"Invalid generator configuration directory variables: {identifier}")
         argv(data["requirements"], f"{identifier} requirements")
+        try:
+            node_runtime_requirements(data)
+        except ValueError as error:
+            raise ValueError(f"{identifier}: {error}") from error
         if data.get("lockfiles") == []:
             reason = data.get("dependency_free")
             if not isinstance(reason, str) or not reason.strip():

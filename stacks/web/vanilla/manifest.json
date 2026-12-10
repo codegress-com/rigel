@@ -3,6 +3,7 @@
   "description": "Small web app with browser standards and Node.js built-ins, without third-party dependencies",
   "generator": ["node", "{starter}", "{name}"],
   "requirements": ["node"],
+  "node_runtime": {"minimum_version": "20.0.0", "builtins": ["node:test"]},
   "lockfiles": [],
   "dependency_free": "Browser standards and Node.js built-ins only.",
   "commands": {
