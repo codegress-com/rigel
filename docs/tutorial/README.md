@@ -6,7 +6,7 @@ Follow a live Rigel session in a new project folder. I played the person who run
 
 **In this tutorial**
 
-[1. Install and start the assistant](#1-install-and-start-the-assistant) · [2. Tell Rigel about the work](#2-tell-rigel-about-the-work) · [3. Test the design before approving it](#3-test-the-design-before-approving-it) · [4. Set one useful outcome and its exceptions](#4-set-one-useful-outcome-and-its-exceptions) · [5. Turn the approved specification into work](#5-turn-the-approved-specification-into-work) · [6. Open the running app and test the normal entry point](#6-open-the-running-app-and-test-the-normal-entry-point)
+[1. Install and start the assistant](#1-install-and-start-the-assistant) · [2. Tell Rigel about the work](#2-tell-rigel-about-the-work) · [3. Test the design before approving it](#3-test-the-design-before-approving-it) · [4. Set one useful outcome and its exceptions](#4-set-one-useful-outcome-and-its-exceptions) · [5. Turn the approved specification into work](#5-turn-the-approved-specification-into-work) · [6. Open the running app and test the normal entry point](#6-open-the-running-app-and-test-the-normal-entry-point) · [7. Check what each passing result means](#7-check-what-each-passing-result-means) · [8. Verify one exact version](#8-verify-one-exact-version) · [9. Ask for an independent review](#9-ask-for-an-independent-review) · [10. Accept the iteration and archive it](#10-accept-the-iteration-and-archive-it) · [11. Repeat the checks on the whole application](#11-repeat-the-checks-on-the-whole-application) · [12. Accept a specific revision and its instructions](#12-accept-a-specific-revision-and-its-instructions)
 
 ## 1. Install and start the assistant
 
@@ -91,6 +91,50 @@ The assistant registered both files with the server and added an automated check
 
 I also tried the completion button with **Enter** and found that keyboard focus fell back to the page. A stored sample with an impossible 31 February date appeared without a warning. The page identified its language as English even though the interface is Czech. Those became three specific requests for the next implementation pass.
 
-The live pilot is still in implementation and verification. The recorded exchange currently ends before acceptance or handoff.
+## 7. Check what each passing result means
+
+Rigel's browser storage command takes a committed scenario adapter. An early reply gave `browser-local` where the file path should go. Once the assistant prepared `tests/browser-storage.cjs`, I could exercise reopening, malformed data, an impossible date, concurrent writes, and a forced write error. Several retries corrected the adapter's own expectations. For example, it initially treated the appearance of an error message as a change to the stored data.
+
+The browser checks eventually passed all five storage cases. I then repeated intake twice on the same page. This still failed: after saving the first repair, the form stayed disabled when I opened it again. The independent reviewer also found that a failed status write left the list hidden even after a successful retry. The tests had to cover a second operation and recovery as well as a first success.
+
+For your own app, ask three separate questions: Did a test exercise the actual screen or just a code function? Did an error preserve the previous data? Can I recover and perform the next action without restarting?
+
+## 8. Verify one exact version
+
+I saved the application in the local revision `31ec86b`. On that version the runner recorded 12 tests in `make verify`, all five real browser storage checks, and passing results for S1–S8. I invoked `$rgx-verify core-repair-flow` and asked Rigel to put the results and limits into `verification.md`. A tool receipt refers to that exact source version. Any subsequent change needs fresh checks.
+
+![Desktop browser with the completed repair and its visible confirmation](images/live-confirmation.webp)
+
+![The narrow view after reload with the completed repair still saved](images/live-reopened.webp)
+
+The automatic build and lint checks covered syntax on their stated files. The documentation check established that the expected entry points contained text. Desktop and narrow browser scenarios were exercised in Chromium. The status was verified in its accessibility tree. Spoken output was outside this check. Ask what each result covers before taking “passed” to mean the entire application was exercised.
+
+## 9. Ask for an independent review
+
+With `$rgx-review core-repair-flow`, I supplied two independent reviews of the same revision. The code reviewer repeated the two-tab workflow, two consecutive saves, and a successful retry after a failed write. The visual reviewer inspected the 12 screenshots of the wide and narrow layouts. No blocking finding remained open.
+
+The first chat reply said Rigel had recorded the review. The command itself returned exit code 2 and rejected the record. I sent the actual error. The assistant fixed the output format and linked requirements to their source files. Both `rigel checkpoint core-repair-flow review --record` and `rigel checkpoint core-repair-flow review --check` then returned exit code 0. If the chat and the command disagree, ask the assistant to rerun the command and show the result.
+
+[Verification and independent review records](live-outputs.md)
+
+## 10. Accept the iteration and archive it
+
+With `$rgx-accept core-repair-flow`, I first asked for the exact revision and a list of checks. In a separate message I accepted that revision and explained what I had tried in the running app. I added two repairs, found Petr and marked him complete, found the same record after reopening, and saved my preserved draft after a forced write error. Rigel wrote `acceptance.md` and confirmed the current acceptance with its check command.
+
+I then ran `$rgx-archive core-repair-flow`. Rigel closed the iteration at that revision and attached `docs/operations.md`. The top-level `README.md` stayed with the source. The archive accepts attachments under `docs/`. Put startup and data handling instructions there for your own app.
+
+## 11. Repeat the checks on the whole application
+
+I ran `$rgx-regression` after archiving. Rigel ran the project checks and all eight archived scenarios, S1–S8, again on the same revision. It suggested `$rgx-handoff` after recording and checking the regression outcome. This project had one iteration. If yours has several, also try a task that relies on work from more than one iteration. For example, look up a record created before the latest change.
+
+## 12. Accept a specific revision and its instructions
+
+`$rgx-handoff` presented the revision, startup instructions and a handoff fingerprint. I confirmed the displayed revision and fingerprint in a separate message. Rigel recorded the handoff and confirmed it with the check command and project status.
+
+![Final confirmation and Rigel's reply, captured from the conversation transcript](images/live-handoff.webp)
+
+The operating guide starts with `make doctor`, `make install` and `make run`. The default address is `http://127.0.0.1:3000` on the same computer. I used local port 4197 during the trial. The handoff explains where the records live. They belong to the current browser profile, with no backup in the app. Clearing the site's data removes the records. Agree on any such limit with the person who will use your app before confirming the handoff.
+
+[Actual regression and handoff records](live-outputs.md) · [Full Czech conversation](chat-log.md) · [Abridged English translation](chat-log-en.md)
 
 [Earlier worked example: the equipment lending desk](earlier-example.md)
