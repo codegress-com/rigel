@@ -48,6 +48,8 @@ flowchart LR
 | `rgx-accept` | Open the running app with the assistant's help. Save a link, try an invalid link and reopen the page. Accept it when the agreed behavior works for you. |
 | `rgx-archive` | Close the accepted piece. Rigel retains its decisions and evidence and updates the project's documentation. |
 
+To open the reading list yourself, run `make run` in its folder after the assistant completes the first implementation. Open the local URL printed in your terminal. Keep the terminal open while you try the app. Press **Control+C** there to stop it.
+
 If a skill stops, read its next-action message or use `rgx-status`. Rigel checks the earlier work required by the step you are starting.
 
 ### 4. Repeat for the next piece
