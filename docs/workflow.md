@@ -1,6 +1,6 @@
 # Workflow reference
 
-[Home](../README.md) · [First app](user-guide.md#build-your-first-app) · [Troubleshooting](troubleshooting.md)
+[Home](../README.md) · [First app](tutorial/README.md) · [Troubleshooting](troubleshooting.md)
 
 ## 1. Prepare the project
 
