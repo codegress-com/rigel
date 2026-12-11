@@ -100,7 +100,7 @@ npm install --prefix "$rigel_preview" --no-audit --no-fund playwright@1.58.2
 "$rigel_preview/node_modules/.bin/playwright" install chromium
 ```
 
-For other stack-specific tools, see [Pick a starting stack](../README.md#pick-a-starting-stack). Your assistant can identify the prerequisites for the app you describe.
+For other stack-specific tools, see [Pick a starting stack](en/reference.md#starting-stacks). Your assistant can identify the prerequisites for the app you describe.
 
 ## Update Rigel
 
