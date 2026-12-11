@@ -12,4 +12,6 @@ Build or change an application with a local coding assistant. Work from an appro
 2. [Build a reading list](docs/en/tutorial.md).
 3. [Find help with your own work](docs/en/how-to.md).
 
+For a larger example, follow the two-iteration rehearsal room pilot. [English](docs/tutorial/rehearsal/en.md) · [Česky](docs/tutorial/rehearsal/README.md)
+
 [Reference](docs/en/reference.md) · [Report an issue](CONTRIBUTING.md) · [MIT license](LICENSE)

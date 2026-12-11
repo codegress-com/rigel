@@ -1,4 +1,4 @@
-[Rigel](../../README.md) · [English](workbook.md) · [Krátký průvodce](cs.md) · [Přepis](chat-log.md) · [Výpisy z terminálu](terminal-evidence.md) · [Výstupy](live-outputs.md)
+[Rigel](../../README.md) · [English](workbook.md) · [Krátký průvodce](cs.md) · [Přepis](chat-log.md) · [Výpisy z terminálu](terminal-evidence.md) · [Výstupy](live-outputs.md) · [Pilot zkušeben ve dvou iteracích](rehearsal/README.md)
 
 # Rigel v praxi – evidence oprav od prázdné složky po předání
 

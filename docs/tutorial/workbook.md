@@ -1,4 +1,4 @@
-[Rigel](../../README.md) · [Česky](workbook-cs.md) · [Quick guide](README.md) · [Original conversation](chat-log.md) · [Terminal evidence](terminal-evidence.md) · [Outputs](live-outputs.md)
+[Rigel](../../README.md) · [Česky](workbook-cs.md) · [Quick guide](README.md) · [Original conversation](chat-log.md) · [Terminal evidence](terminal-evidence.md) · [Outputs](live-outputs.md) · [Two-iteration rehearsal room pilot](rehearsal/en.md)
 
 # Rigel in practice – a repair desk from first message to handoff
 
