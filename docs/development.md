@@ -1,5 +1,7 @@
 # Development
 
+Maintainer reference for `@vhrcgcom`. Use the [feedback guide](../CONTRIBUTING.md) to report an issue or suggest a change.
+
 [Home](../README.md) · [Workflow reference](workflow.md) · [Troubleshooting](troubleshooting.md)
 
 ## Work on the Rigel runner
