@@ -6,11 +6,7 @@ Rigel has two parts. The `rigel` command runs in a terminal. The `rgx-*` skills 
 
 ## Let your AI assistant set up Rigel
 
-Open a local coding assistant, such as Codex or Claude Code. Choose a session that can open files and run commands on your computer. Paste this into the chat, in any language you prefer.
-
-> Help me install Rigel and connect it to this assistant. Follow the [Rigel installation guide](https://github.com/codegress-com/rigel/blob/main/docs/install.md). Check which tools I already have and guide me through what is missing one step at a time. Show me which folder to open and where to enter each command. When Rigel is ready, help me open an empty folder for my first app and run rgx-init.
-
-If the assistant cannot open the private GitHub guide, follow the steps below or ask it to read `docs/install.md` from a local copy of Rigel.
+Copy a ready-to-use installation prompt in [English](en/install.md#install-with-a-coding-assistant) or [Czech](cs/install.md#instalace-pomocí-asistenta).
 
 ## Install from a terminal with npm
 

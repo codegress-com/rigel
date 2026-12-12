@@ -2,6 +2,30 @@
 
 # Install Rigel
 
+## Install with a coding assistant
+
+Open a local chat in Codex, Claude Code, or another coding assistant that can run commands on your computer. Copy the whole block and paste it into the assistant’s chat.
+
+```text
+Install Rigel on this computer and connect it to this coding assistant. Check my
+operating system and whether Node.js 22+, npm, Python 3.11+, Git, and Make are
+available. For the full workflow on Windows, use WSL and keep the assistant, tools, and
+project there. Tell me if I need to do a prerequisite step myself.
+
+Run the official npm setup for my host. For Codex use npx --yes @codegress/rigel@latest
+setup --agent agents; for Claude Code use npx --yes @codegress/rigel@latest setup
+--agent claude. For another assistant that loads SKILL.md, use the official npm package
+and run rigel install-skills with the directory this assistant reads; tell me if skill
+loading is unsupported. If npm is unavailable and I have the official Rigel checkout,
+use its Python launcher and install-skills instead.
+
+Check rigel contract 2 in a fresh terminal. Tell me where the skills went and how to
+restart the assistant and find rgx-status. Stop once setup is verified and tell me to
+use rgx-init in an empty app folder. Do not initialize a project yet.
+```
+
+If the assistant cannot run commands locally or cannot complete setup, follow the terminal steps below.
+
 ## Before you start
 
 You need [Node.js](https://nodejs.org/en/download) 22 or later with npm and [Python](https://www.python.org/downloads/) 3.11 or later. To build an app, also install [Git](https://git-scm.com/install/) and Make. On Windows, use [WSL](https://learn.microsoft.com/en-us/windows/wsl/install) for the full guided workflow and open your assistant and app folder inside that environment.

@@ -8,7 +8,7 @@ Build or change an application with a local coding assistant. Work from an appro
 
 ## Get started
 
-1. [Install Rigel](docs/en/install.md).
+1. [Install Rigel](docs/en/install.md) from a terminal or [copy an installation prompt](docs/en/install.md#install-with-a-coding-assistant).
 2. [Build a reading list](docs/en/tutorial.md).
 3. [Find help with your own work](docs/en/how-to.md).
 
