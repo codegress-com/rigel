@@ -1,6 +1,8 @@
-# Get help or share feedback
+# Report an issue or ask a question
 
-Use GitHub Issues to ask a question, report a bug, or propose a change. Rigel maintainers review the issues and implement accepted changes. Please do not open a pull request. Maintainers implement changes through their own pull requests, including documentation fixes.
+Use GitHub Issues to ask a question, report a problem, or suggest an improvement to Rigel. Check existing issues before opening a new one. Add relevant details to an existing issue when it covers the same topic. [Search existing issues](https://github.com/codegress-com/rigel/issues).
+
+Repository changes are made by `@vhrcgcom` only. Share feedback in Issues.
 
 First, check whether someone has already raised the same topic. If so, add any new detail to that issue. [Search existing issues](https://github.com/codegress-com/rigel/issues).
 

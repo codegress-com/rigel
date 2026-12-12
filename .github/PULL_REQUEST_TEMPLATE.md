@@ -1,4 +1,4 @@
-This template is for Rigel maintainers. To ask a question, report a bug, or suggest an improvement, please [open an issue](https://github.com/codegress-com/rigel/issues/new/choose).
+<!-- Repository changes are made by @vhrcgcom only. Use GitHub Issues for questions, problems, and suggestions. -->
 
 ## Change
 
