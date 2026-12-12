@@ -2,12 +2,30 @@
 
 # Reference Rigelu
 
-| Úkol | Dovednosti |
+## Dovednosti v chatu
+
+V Codexu zadejte před název dovednosti `$`, v Claude Code použijte `/`. Ostatní kompatibilní asistenti mají vlastní nabídku dovedností nebo zápis příkazů.
+
+| Dovednost | Účel |
 | --- | --- |
-| Připravit projekt | `rgx-init`, `rgx-new`, `rgx-brief`, `rgx-ui`, `rgx-roadmap` |
-| Dodat změnu | `rgx-spec`, podle potřeby `rgx-ui`, `rgx-plan`, `rgx-implement`, `rgx-verify`, `rgx-review`, `rgx-accept`, `rgx-archive` |
-| Uzavřít produkt | `rgx-regression`, `rgx-handoff` |
-| Najít další krok nebo převzít projekt | `rgx-status`, `rgx-onboard` |
+| `rgx-init` | Připraví prázdnou složku pro projekt Rigelu. |
+| `rgx-new` | Ujasní záměr a sepíše první zadání. |
+| `rgx-brief` | Upřesní scénáře, rozsah a kritéria úspěchu. |
+| `rgx-ui` | Porovná vizuální směr produktu nebo ukáže návrh konkrétní změny. |
+| `rgx-roadmap` | Připraví ke schválení technologie a pořadí použitelných iterací. |
+| `rgx-spec` | Zahájí nebo obnoví iteraci a připraví testovatelnou specifikaci ke schválení. |
+| `rgx-plan` | Rozdělí schválenou specifikaci na implementační úkoly. |
+| `rgx-implement` | Provede úkoly z plánu a připraví revizi kódu pro ověření. |
+| `rgx-verify` | Spustí kontroly projektu a spojí výsledky s ověřenou revizí. |
+| `rgx-review` | Zadá nezávislou kontrolu implementace a podkladů. |
+| `rgx-accept` | Vyžádá si převzetí zkontrolované změny a zveřejní její specifikaci v projektu. |
+| `rgx-archive` | Uzavře převzatou iteraci a uchová doklady o výsledku. |
+| `rgx-regression` | Ověří aktuální produkt napříč dokončenými iteracemi. |
+| `rgx-handoff` | Předloží ověřený produkt ke konečnému převzetí a předá zdrojový kód. |
+| `rgx-status` | Ukáže aktuální stav a dostupný další krok. |
+| `rgx-onboard` | Prozkoumá existující aplikaci a požádá o schválení výchozího stavu. |
+
+## Soubory projektu
 
 | Cesta | Obsah |
 | --- | --- |
@@ -18,6 +36,10 @@
 | `README.md`, `Makefile` a `docs/` aplikace | Návody k aplikaci a příkazy pro vývoj |
 
 Příkaz `rigel --help` v terminálu zobrazí možnosti nainstalované verze. [Úplný postup](../workflow.md), [rozsah ověření](../verification-coverage.md) a [dokumentace vývoje](../development.md) jsou anglicky.
+
+## Příkazy v terminálu
+
+[Úplný přehled příkazů v terminálu](cli.md)
 
 ## Výchozí technologie
 

@@ -2,6 +2,30 @@
 
 # Nainstalujte Rigel
 
+## Instalace pomocí asistenta
+
+Otevřete místní relaci v Codexu, Claude Code nebo jiném asistentovi, který umí na vašem počítači spouštět příkazy. Zkopírujte celý blok a vložte ho do chatu asistenta.
+
+```text
+Nainstaluj Rigel na tento počítač a připoj ho k tomuto asistentovi. Zkontroluj operační
+systém a dostupnost Node.js 22+, npm, Pythonu 3.11+, Gitu a Make. Pro celý postup na
+Windows použij WSL a pracuj s asistentem, nástroji i projektem v tomto prostředí. Řekni
+mi, pokud některý krok musím provést sám.
+
+Spusť oficiální instalaci přes npm pro tohoto asistenta. Pro Codex použij npx --yes
+@codegress/rigel@latest setup --agent agents, pro Claude Code npx --yes
+@codegress/rigel@latest setup --agent claude. U jiného asistenta, který umí načíst
+SKILL.md, použij oficiální balíček npm a spusť rigel install-skills s cestou ke složce
+tohoto asistenta. Pokud dovednosti nepodporuje, řekni mi to. Když npm není k dispozici a
+mám oficiální kopii Rigelu, použij její spouštěč v Pythonu a install-skills.
+
+Ověř rigel contract 2 v novém terminálu. Napiš, kam se dovednosti uložily, jak asistenta
+restartovat a jak v něm najít rgx-status. Po ověření instalace mi řekni, že dalším
+krokem je rgx-init v prázdné složce aplikace. Projekt zatím nezakládej.
+```
+
+Pokud asistent nemůže spouštět místní příkazy nebo instalaci nedokončí, použijte níže uvedený postup pro terminál.
+
 ## Než začnete
 
 Potřebujete [Node.js](https://nodejs.org/en/download) 22 nebo novější s npm a [Python](https://www.python.org/downloads/) 3.11 nebo novější. Pro tvorbu aplikace přidejte [Git](https://git-scm.com/install/) a Make. Ve Windows použijte pro celý postup [WSL](https://learn.microsoft.com/en-us/windows/wsl/install). Asistenta i složku aplikace otevřete uvnitř tohoto prostředí.
