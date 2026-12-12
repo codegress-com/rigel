@@ -20,8 +20,10 @@ Open Terminal from Spotlight on macOS, or the app menu on Linux. On Windows, use
 
 Paste this into the terminal and press **Enter**.
 
+The `alfa` tag installs the prerelease documented in this guide.
+
 ```sh
-npx --yes @codegress/rigel@latest setup
+npx --yes @codegress/rigel@alfa setup
 ```
 
 Setup installs the `rigel` command and the skills under `~/.agents/skills` and `~/.claude/skills`. To install for just one location, add `--agent agents` or `--agent claude`.
@@ -30,10 +32,10 @@ If you choose a different package manager, install the CLI with the correspondin
 
 | Package manager | Install the CLI |
 | --- | --- |
-| npm | `npm install --global @codegress/rigel@latest` |
-| pnpm | `pnpm add --global @codegress/rigel@latest` |
-| Bun | `bun add --global @codegress/rigel@latest` |
-| Yarn Classic (1.x) | `yarn global add @codegress/rigel@latest` |
+| npm | `npm install --global @codegress/rigel@alfa` |
+| pnpm | `pnpm add --global @codegress/rigel@alfa` |
+| Bun | `bun add --global @codegress/rigel@alfa` |
+| Yarn Classic (1.x) | `yarn global add @codegress/rigel@alfa` |
 
 ### 3. Check that Rigel is ready
 

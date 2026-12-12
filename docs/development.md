@@ -116,20 +116,17 @@ Repository administrators manage protections for reviews, CI, and direct updates
 
 ## Publish to npm
 
-This process publishes `@codegress/rigel` to the public npm registry. The GitHub repository is private. Only files included in the npm archive are distributed.
+The public npm package is `@codegress/rigel`. The current release channel uses versions such as `0.2.0-alfa` under the npm dist-tag `alfa`. Users install this channel with `npx --yes @codegress/rigel@alfa setup`. The npm `latest` tag is independent of the prerelease channel.
 
-### First release
+1. Update `package.json` and `pyproject.toml` in a pull request. Use the Python PEP 440 spelling for the same prerelease, for example `0.2.0a0` for `0.2.0-alfa`.
+2. Run `make verify` and `npm run test:package`. Review the contents using `npm pack --dry-run --ignore-scripts`. Squash-merge the PR after CI succeeds.
+3. In **Actions → Publish npm package → Run workflow**, select `main` and enter the exact npm version. Leave **publish** unchecked for a verification-only run. Select **publish** to release after verification succeeds.
+4. Confirm the new version and tag with `npm view @codegress/rigel@alfa version` and `npm dist-tag ls @codegress/rigel`.
 
-1. Sign in with an npm account that can publish under `@codegress` and has two-factor authentication enabled. Run `npm login --registry https://registry.npmjs.org/` from the workstation.
-2. Check out the exact version on `main`. Run the repository checks and `npm pack --dry-run --ignore-scripts`. Review the archive contents before the first publication.
-3. Publish the initial version with `npm publish --access public --ignore-scripts`. This creates the package settings where you can configure a trusted publisher.
-4. In the npm package settings under **Trusted publishing**, add GitHub Actions. Use organization `codegress-com`, repository `rigel`, and workflow filename `publish-npm.yml`. Leave the environment field empty and allow direct publishing with `npm publish`.
-
-### Later releases
-
-Bump the version in the repository through a PR. Merge to `main`, then open **Actions → Publish npm package → Run workflow** and select `main`. With **publish** unchecked the workflow only runs verification and previews the publication. Check **publish** to publish the version after those checks pass. The workflow authenticates with npm through GitHub OIDC. Provenance attestations require a public source repository.
+The workflow uses npm Trusted Publishing with GitHub OIDC. In the npm package settings, the trusted publisher must allow direct publishing for organization `codegress-com`, repository `rigel`, and workflow `publish-npm.yml`, with the environment field empty. The workflow enables npm provenance when the source repository is public.
 
 [Trusted publishing on npm](https://docs.npmjs.com/trusted-publishers/)
+
 
 ## Workflow evidence for new changes
 
