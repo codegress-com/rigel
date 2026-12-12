@@ -2,6 +2,8 @@
 
 # Dokumentace Rigel
 
+**Testovací alfa verze.** Rigel se stále vyvíjí a testuje. Začněte na ukázkovém projektu nebo na kopii, kterou můžete obnovit.
+
 Naplánujte, vytvořte, ověřte a převezměte změny aplikace v samostatných krocích.
 
 | Chci… | Kam jít |

@@ -1,6 +1,6 @@
 # Get help or share feedback
 
-Use GitHub Issues to ask a question, report a bug, or propose a change. Rigel maintainers review the issues and implement accepted changes. Pull requests are reserved for maintainers.
+Use GitHub Issues to ask a question, report a bug, or propose a change. Rigel maintainers review the issues and implement accepted changes. Please do not open a pull request. Maintainers implement changes through their own pull requests, including documentation fixes.
 
 First, check whether someone has already raised the same topic. If so, add any new detail to that issue. [Search existing issues](https://github.com/codegress-com/rigel/issues).
 

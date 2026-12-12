@@ -12,8 +12,8 @@ operating system and whether Node.js 22+, npm, Python 3.11+, Git, and Make are
 available. For the full workflow on Windows, use WSL and keep the assistant, tools, and
 project there. Tell me if I need to do a prerequisite step myself.
 
-Run the official npm setup for my host. For Codex use npx --yes @codegress/rigel@latest
-setup --agent agents; for Claude Code use npx --yes @codegress/rigel@latest setup
+Run the official npm setup for my host. For Codex use npx --yes @codegress/rigel@alfa
+setup --agent agents; for Claude Code use npx --yes @codegress/rigel@alfa setup
 --agent claude. For another assistant that loads SKILL.md, use the official npm package
 and run rigel install-skills with the directory this assistant reads; tell me if skill
 loading is unsupported. If npm is unavailable and I have the official Rigel checkout,
@@ -34,10 +34,12 @@ Open Terminal on macOS or Linux, PowerShell on Windows, or your Linux terminal i
 
 ## Install with npm
 
+Use the `alfa` tag to install the prerelease documented here.
+
 1. In your terminal, run:
 
    ```sh
-   npx --yes @codegress/rigel@latest setup
+   npx --yes @codegress/rigel@alfa setup
    ```
 
 2. Open a new terminal and run `rigel contract 2`. When the command succeeds, restart your assistant.

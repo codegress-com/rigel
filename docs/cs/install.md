@@ -13,8 +13,8 @@ Windows použij WSL a pracuj s asistentem, nástroji i projektem v tomto prostř
 mi, pokud některý krok musím provést sám.
 
 Spusť oficiální instalaci přes npm pro tohoto asistenta. Pro Codex použij npx --yes
-@codegress/rigel@latest setup --agent agents, pro Claude Code npx --yes
-@codegress/rigel@latest setup --agent claude. U jiného asistenta, který umí načíst
+@codegress/rigel@alfa setup --agent agents, pro Claude Code npx --yes
+@codegress/rigel@alfa setup --agent claude. U jiného asistenta, který umí načíst
 SKILL.md, použij oficiální balíček npm a spusť rigel install-skills s cestou ke složce
 tohoto asistenta. Pokud dovednosti nepodporuje, řekni mi to. Když npm není k dispozici a
 mám oficiální kopii Rigelu, použij její spouštěč v Pythonu a install-skills.
@@ -34,10 +34,12 @@ Na macOS a Linuxu otevřete Terminál, ve Windows PowerShell, nebo terminál Lin
 
 ## Instalace přes npm
 
+Značka `alfa` nainstaluje testovací vydání popsané v tomto návodu.
+
 1. V terminálu spusťte:
 
    ```sh
-   npx --yes @codegress/rigel@latest setup
+   npx --yes @codegress/rigel@alfa setup
    ```
 
 2. Otevřete nový terminál a spusťte `rigel contract 2`. Pokud příkaz projde, restartujte asistenta.

@@ -30,7 +30,12 @@ try {
   const repo = join(__dirname, "..");
   const manifest = require("../package.json");
   const pythonVersion = readFileSync(join(repo, "pyproject.toml"), "utf8").match(/^version = "([^"]+)"/m)[1];
-  assert.equal(manifest.version, pythonVersion, "Keep the npm and Python versions aligned");
+  // npm uses the alfa channel suffix. Python uses the equivalent PEP 440 spelling.
+  const expectedPythonVersion = manifest.version.replace(/-alfa$/, "a0");
+  assert.equal(pythonVersion, expectedPythonVersion, "Keep the npm and Python versions aligned");
+  if (manifest.version.endsWith("-alfa")) {
+    assert.equal(manifest.publishConfig.tag, "alfa", "Keep prereleases on the alfa dist-tag");
+  }
   const [{ filename, files }] = JSON.parse(run([
     npmCli, "pack", "--ignore-scripts", "--json", "--pack-destination", temp,
   ], repo).stdout);

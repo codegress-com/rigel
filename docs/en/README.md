@@ -2,6 +2,8 @@
 
 # Rigel documentation
 
+**Alfa preview.** Rigel is in active development and testing. Start with a sample project or a copy you can restore.
+
 Plan, implement, verify and accept application changes in separate steps.
 
 | I want to… | Read |
